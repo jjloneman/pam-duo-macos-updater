@@ -27,8 +27,12 @@
 #   `update` and `status` report a daily job that has stopped succeeding.
 #
 # - The part that needs root is in pam-duo-macos-updater-root, run from a
-#   root-owned copy, so editing this file can't make a Duo approval run new code
-#   as root.
+#   root-owned copy. An install stops if that copy differs from this repo's,
+#   so a changed helper waits for a person to review and install it.
+#
+# - That can't cover an edit to this file. sudo's approvals aren't tied to one
+#   command, so an edited copy could use one to run anything as root. Only
+#   approve installs you started, from a copy you trust.
 #
 # Usage: pam-duo-macos-updater auto | build | check | install | install-helper
 #        | rebuild
