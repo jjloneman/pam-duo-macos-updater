@@ -12,5 +12,6 @@ okf_version: "0.2"
 - [Why the install takes two approvals](two-approvals.md) - One approval starts the root helper and a second proves the new module approves sudo, with the old module restored if the proof doesn't pass.
 - [Why the proof needs autopush](autopush.md) - The install's second approval can't be answered by typing, so Duo's autopush must be on, and the helper will refuse a config without it.
 - [What the 7-day wait covers](release-moratorium.md) - A release will have to be 7 days old, and so will its tarball by its own server's date, so a file swapped on an old release waits too.
+- [What confirms OpenSSL's download](openssl-checksum.md) - An OpenSSL download will be built only when GitHub has locked its release or Homebrew's checksum matches, unless a person types a checksum for that build.
 - [Why Duo](why-duo.md) - It uses Duo because its phone push approves sudo from anywhere for free, while other authenticators need a typed code, a work account, or someone at the Mac.
 - [Why zsh](why-zsh.md) - It stays in zsh because root needs a root-owned shell that ships with macOS, a text helper can be reviewed, and runtime speed doesn't matter here.
