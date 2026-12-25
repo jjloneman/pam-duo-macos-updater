@@ -8,6 +8,7 @@ okf_version: "0.2"
 - [How a dead daily check gets noticed](dead-daily-check.md) - Each good daily check will put off a warning held by ntfy, so the phone hears only when checks stop, and install will run a check at once.
 - [Why it builds from source](build-from-source.md) - The module and its OpenSSL are compiled from source with root-owned paths built in, because Homebrew's copies depend on files the user can write.
 - [What the first approval authorizes](first-approval-scope.md) - An approval unlocks sudo for any command in that terminal, so the docs promise only what the root-owned helper guarantees, and narrowing the approval is left to issue 30.
+- [Why failmode must come before other settings](failmode-position.md) - Duo stops at the first config line it can't read, so the helper will accept only ikey, skey and host above failmode = secure.
 - [Why the helper is root-owned](root-owned-helper.md) - The script's root work is in one self-contained, root-owned helper that sources nothing, so a changed helper can't run until a person installs it, though an edited script can still misuse an approval.
 - [Why the install takes two approvals](two-approvals.md) - One approval starts the root helper and a second proves the new module approves sudo, with the old module restored if the proof doesn't pass.
 - [Why the proof needs autopush](autopush.md) - The install's second approval can't be answered by typing, so Duo's autopush must be on, and the helper will refuse a config without it.
