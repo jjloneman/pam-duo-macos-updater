@@ -3,8 +3,9 @@ type: Decision
 title: What the first approval authorizes
 description: An approval unlocks sudo for any command in that terminal, so the docs promise only what the root-owned helper guarantees, and narrowing the approval is left to issue 30.
 tags: [duo, pushinfo, root, security, sudo, ticket, timestamp]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:29:37Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 sources:
   - id: sudo-manual
     resource: https://www.sudo.ws/docs/man/sudo.man/

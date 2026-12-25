@@ -5,6 +5,7 @@ okf_version: "0.2"
 # Decisions
 
 - [Fixes found in review](review-fixes.md) - What six code reviews and the owner's review found wrong in this repo's lint and test tooling, what prevents each now, and how that's verified, so similar work can fail faster.
+- [How a dead daily check gets noticed](dead-daily-check.md) - Each good daily check will put off a warning held by ntfy, so the phone hears only when checks stop, and install will run a check at once.
 - [Why it builds from source](build-from-source.md) - The module and its OpenSSL are compiled from source with root-owned paths built in, because Homebrew's copies depend on files the user can write.
 - [What the first approval authorizes](first-approval-scope.md) - An approval unlocks sudo for any command in that terminal, so the docs promise only what the root-owned helper guarantees, and narrowing the approval is left to issue 30.
 - [Why the helper is root-owned](root-owned-helper.md) - The script's root work is in one self-contained, root-owned helper that sources nothing, so a changed helper can't run until a person installs it, though an edited script can still misuse an approval.
