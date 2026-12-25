@@ -28,7 +28,7 @@ As of 2026-11-06 nothing has been released, and the tool's code hasn't been impo
 
 Today that's this repo's docs and tooling. Once the code is imported, these count:
 
-- **Root:** any way to get new code run as root through an approval, other than the known limits below.
+- **Root:** any way to get the unedited script, or the installed helper, to run or install something else as root, other than the known limits below.
 - **The root-owned helper:** a way around its refusals, its checksum check, or its comparison with the source copy.
 - **Failing open:** anything that lets `sudo` succeed with no valid approval or password, or installs a config with `failmode` other than `secure`.
 - **Rollback:** a case where a failed or denied proof leaves the new module in place and reports success.
@@ -57,8 +57,9 @@ These are known and accepted for now, so they aren't new findings. A report show
   - This comes from PAM's order and hasn't been tested, because the one Mac tested had no fingerprints enrolled. It's the first fix planned in [issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5).
 - **Modules are user-writable, and only the helper is root-owned.**
   - The main script and its `lib/*.zsh` modules can be edited by the user, or by anything running as that user.
-  - Root only ever runs the separate, root-owned helper, which sources nothing. An install refuses to start if the installed helper differs from the repo's copy, until a person reviews the diff and reinstalls it. See [why the helper is root-owned](docs/decisions/root-owned-helper.md).
+  - The only commands the unedited script asks `sudo` to run are the separate, root-owned helper, which sources nothing, and macOS's own `install` and `touch`. An install refuses to start if the installed helper differs from the repo's copy, until a person reviews the diff and reinstalls it. See [why the helper is root-owned](docs/decisions/root-owned-helper.md).
+  - An edited script could use an approval to run anything as root, because `sudo` doesn't tie an approval to one command. Only approve installs you started, from a copy you trust. See [what the first approval authorizes](docs/decisions/first-approval-scope.md), as of 2026-12-25.
   - The user-writable code still decides what's built, and can show misleading output or send false alerts.
 - **A forced kill can skip rollback.** `SIGKILL` during the proof leaves the new module live and unproven. A leftover marker then raises an alert, and the next install restores the proven module first.
-- **Unexpected pushes:** anything running as you can start `sudo`, which sends a push. Treat a push you didn't start as a reason to deny.
+- **Unexpected pushes:** anything running as you can start `sudo`, which sends a push. Deny a push you didn't start, or didn't expect at that moment, whatever it shows: on macOS the command in it can be blank or false, as of 2026-12-25 ([how that was checked](docs/decisions/first-approval-scope.md#evidence)).
 - **Duo being down means passwords:** with `failmode = secure`, an outage falls back to the password prompt, never to open access. The setup keeps password fallback so an outage can't lock you out.
