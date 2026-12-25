@@ -560,10 +560,13 @@ fetch_duo_checksum() {
   print -r -- "$checksum"
 }
 
-# Print the SHA-256 for an OpenSSL version, checked against a second source.
+# Print the SHA-256 GitHub lists for an OpenSSL version.
 #
-# - GitHub's release data has it, and Homebrew's is an independent copy, usable
-#   when Homebrew is on the same version.
+# - It comes from the same release as the tarball, so on its own it can't show
+#   that both were swapped.
+#
+# - Homebrew's record of the same file must match, but only while Homebrew is on
+#   the same version. Otherwise nothing is compared, and nothing says so.
 fetch_openssl_checksum() {
   # Name the version wanted.
   local version=$1
