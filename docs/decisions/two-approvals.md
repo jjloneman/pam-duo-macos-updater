@@ -4,7 +4,7 @@ title: Why the install takes two approvals
 description: One approval starts the root helper and a second proves the new module approves sudo, with the old module restored if the proof doesn't pass.
 tags: [duo, pam, rollback, sudo]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T03:20:57Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:22:35Z }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
@@ -21,7 +21,7 @@ This is the plan for the code arriving in issues 2 and 3.
 
 1. **Build and verify** as the normal user, with no approval.
 2. **First approval:** starts the root-owned helper, which refuses an unsafe setup, checks a root-only copy of the module against its checksum, keeps the old module as `pam_duo.so.previous`, and swaps atomically.
-3. **Second approval:** with the helper still running, the script forgets cached approvals with `sudo -k`, then runs `SUDO_ASKPASS=/usr/bin/false sudo -A touch <flag>`, so a password can't stand in for Duo.
+3. **Second approval:** with the helper still running, the script forgets cached approvals with `sudo -k`, then runs `SUDO_ASKPASS=/usr/bin/false sudo -A touch <flag>`, so a password can't stand in for Duo. Nothing can be typed, so [Duo's `autopush` must be on](autopush.md).
 4. **The result:**
    - The helper sees the flag and exits 0. Markers hold this run's ID, so a leftover can't pass as this run.
    - No approval within 3 minutes, or a closed terminal: it restores the old module.
@@ -54,7 +54,7 @@ Evidence, from the earlier script, on one Mac with duo_unix 2.3.0 and OpenSSL 3.
 - **Approved install:** the log recorded `proven after 16s`.
 - **Denied install:**
   - Exactly two pushes arrived, so `sudo -k` does force a new approval.
-  - `sudo -A` printed `no password was provided`, then `a password is required`, and sent no further push.
+  - `sudo -A` printed `no password was provided`, then `a password is required`, and sent no further push. That depends on [Duo's `prompts` setting](autopush.md#consequences), which can repeat a denied push.
   - The old module was back about 3 minutes after the swap, by checksum, and no markers remained.
 
 ## Consequences

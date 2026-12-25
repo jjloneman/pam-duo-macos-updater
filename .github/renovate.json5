@@ -1,8 +1,9 @@
 /*
  * Weekly dependency updates, run by `.github/workflows/renovate.yml`.
  *
- * - Renovate only creates or updates a branch inside `schedule`, so a change
- *   to this file never opens PRs midweek.
+ * - Renovate only opens new PRs inside `schedule`, so a change to this file
+ *   never opens any midweek. A run outside it still updates open PRs, and
+ *   opens an update ticked on the Dependency Dashboard.
  *
  * - `test/formatter.test.zsh` guards formatter upgrades, which have corrupted
  *   zsh before.
@@ -87,8 +88,14 @@
   prConcurrentLimit: 0,
   prHourlyLimit: 0,
 
-  // Sunday 6:00 to 8:59am; `renovate.yml`'s cron fires inside it, at 6:15.
-  schedule: ["* 6-8 * * SUN"],
+  /*
+   * All of Sunday, so a run that GitHub starts hours late still opens PRs.
+   *
+   * - A run outside the window opens only ticked updates and still passes.
+   *
+   * - `renovate.yml`'s cron is due at 12:15am, to leave most of the day.
+   */
+  schedule: ["* * * * SUN"],
 
   semanticCommits: "enabled",
   semanticCommitScope: "deps-dev",
