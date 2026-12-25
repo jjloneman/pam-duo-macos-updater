@@ -4,8 +4,9 @@ title: How a dead daily check gets noticed
 description: Each good daily check will put off a warning held by ntfy, so the phone hears only when checks stop, and install will run a check at once.
 tags:
   [alerts, daily-check, dead-mans-switch, heartbeat, launchd, monitoring, ntfy]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:42:04Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 sources:
   - id: apple-launchd-guide
     resource: https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html

@@ -12,8 +12,9 @@ tags:
     supply-chain,
     tarball,
   ]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:32:53Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 sources:
   - id: github-assets
     resource: https://docs.github.com/en/rest/releases/assets
