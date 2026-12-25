@@ -32,6 +32,7 @@ These describe the code imported in [issue 2](https://github.com/jjloneman/pam-d
 - **Touch ID may defeat the proof.** With a fingerprint enrolled and `pam_tid.so` listed before Duo, the second approval could pass without using the new module. This is reasoned from PAM's order, not tested, and it's the first planned fix in [issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5).
 - **Rollback isn't absolute.** A forced kill during the proof can skip the restore. The plan is to raise an alert from a leftover marker, not to promise recovery. Keep a root shell open while you're setting this up.
 - **It runs on one Mac so far.** Its results come from one owner's machine, and it isn't built for anyone else's yet. Other macOS security settings, including System Integrity Protection, weren't tried, so results may differ. A setup guide and an undo guide are planned in [issue 6](https://github.com/jjloneman/pam-duo-macos-updater/issues/6), which is optional.
+- **Silence doesn't mean the daily check is alive.** It only runs while you're logged in, and a stopped check can't alert you. The tool's `auto` and `status` commands warn when its job isn't loaded, or after 3 days without a successful check, but only when you run them. Reinstalling a job that has never worked restarts those 3 days. See [how a dead daily check gets noticed](docs/decisions/dead-daily-check.md) for the planned fix.
 - **Nothing installs unattended, by design.** You need to be there, with your phone, for each install.
 
 ## 💡 What PAM and Duo are, and why this exists
@@ -61,7 +62,7 @@ The full plan, in seven steps, is in [issue 1](https://github.com/jjloneman/pam-
 
 This describes the imported code. It isn't ready for anyone to install yet.
 
-- **Daily check:** reads the versions out of the installed module, compares them with published releases, and sends an alert when a release is ready or anything fails.
+- **Daily check:** reads the versions out of the installed module, compares them with published releases, and sends an alert when a release is ready, or when it finds a problem or fails. A check that doesn't run can't alert; see [how a dead daily check gets noticed](docs/decisions/dead-daily-check.md).
 - **Waiting period:** a release must be 7 days old before it's used.
 - **Build:** compiles OpenSSL and `pam_duo` from source, with a clean environment, so nothing `sudo` loads depends on files your user can write. See [why it builds from source](docs/decisions/build-from-source.md).
 - **Verify:** rejects a build unless it links only `/usr/lib` libraries, has no user-writable paths built in, reports the expected versions, exports `pam_sm_authenticate`, and really loads.

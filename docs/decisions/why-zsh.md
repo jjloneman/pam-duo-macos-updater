@@ -3,8 +3,9 @@ type: Decision
 title: Why zsh
 description: It stays in zsh because root needs a root-owned shell that ships with macOS, a text helper can be reviewed, and runtime speed doesn't matter here.
 tags: [language-choice, macos, zsh]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T03:20:57Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 ---
 
 # Why zsh

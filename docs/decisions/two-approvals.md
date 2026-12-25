@@ -3,8 +3,9 @@ type: Decision
 title: Why the install takes two approvals
 description: One approval starts the root helper and a second proves the new module approves sudo, with the old module restored if the proof doesn't pass.
 tags: [duo, pam, rollback, sudo]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:22:35Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix

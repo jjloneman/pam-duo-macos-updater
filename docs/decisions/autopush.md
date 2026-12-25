@@ -3,8 +3,9 @@ type: Decision
 title: Why the proof needs autopush
 description: The install's second approval can't be answered by typing, so Duo's autopush must be on, and the helper will refuse a config without it.
 tags: [autopush, duo, passcode, proof, sudo, verified-push]
-status: draft
+status: stable
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:27:53Z }
+verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
