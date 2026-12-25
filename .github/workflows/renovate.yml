@@ -3,17 +3,20 @@ name: ⬆️ Renovate
 # Weekly dependency updates, configured by `.github/renovate.json5`.
 #
 # - `workflow_dispatch` runs it on demand, e.g. after ticking a box on the
-#   Dependency Dashboard; outside the config's `schedule` window, a run only
-#   refreshes the dashboard.
+#   Dependency Dashboard; outside the config's `schedule` window, a run opens
+#   only ticked updates, updates open PRs and refreshes the dashboard.
 on:
   schedule:
-    # Every Sunday at 6:15am New York time.
+    # Every Sunday at 12:15am New York time.
     #
-    # - It must fall inside the config's `schedule`, Sunday 6:00 to 8:59am.
+    # - The run must start inside the config's `schedule`, all of Sunday.
     #
-    # - 6:15 rather than 6:00 because GitHub's scheduler is busiest on the
+    # - Just after midnight, because GitHub has started scheduled runs up to
+    #   about 21 hours late, and this leaves at least 22 hours and 45 minutes.
+    #
+    # - 12:15 rather than 12:00 because GitHub's scheduler is busiest on the
     #   hour, when a queued run is more likely to be dropped.
-    - cron: "15 6 * * SUN"
+    - cron: "15 0 * * SUN"
       timezone: "America/New_York"
   workflow_dispatch: {}
 
