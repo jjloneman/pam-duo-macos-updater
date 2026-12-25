@@ -4,7 +4,7 @@ title: Why it builds from source
 description: The module and its OpenSSL are compiled from source with root-owned paths built in, because Homebrew's copies depend on files the user can write.
 tags: [build, openssl, pam, security]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T03:20:57Z }
+generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:32:53Z }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
@@ -31,7 +31,7 @@ This is the plan for the code arriving in [issue 2](https://github.com/jjloneman
   - reports the expected versions;
   - exports `pam_sm_authenticate`, and really loads.
 - **Install only the module:** to `/usr/local/lib/pam/pam_duo.so`. A full `make install` also adds `login_duo`, setuid root, which this doesn't use.
-- **A script keeps it patched:** Homebrew can't update a self-built module, so this tool watches for releases and rebuilds. Its waiting period and checksum sources get their own record.
+- **A script keeps it patched:** Homebrew can't update a self-built module, so this tool watches for releases and rebuilds. See [What the 7-day wait covers](release-moratorium.md). Where OpenSSL's checksum should come from is issue [#41].
 
 ## Why
 
@@ -54,3 +54,5 @@ This is the plan for the code arriving in [issue 2](https://github.com/jjloneman
 
 - A static build against Homebrew's OpenSSL wasn't repeated for this record.
 - That no other macOS path offers a safer prebuilt module wasn't surveyed.
+
+[#41]: https://github.com/jjloneman/pam-duo-macos-updater/issues/41
