@@ -29,7 +29,11 @@
           { "context": "🧪 Format, lint, and test", "integration_id": 15368 },
           { "context": "🤖 Lint workflows", "integration_id": 15368 },
           { "context": "🔏 Owner approval", "integration_id": 15368 },
-          { "context": "🚀 Release install", "integration_id": 15368 }
+          { "context": "🚀 Release install", "integration_id": 15368 },
+          {
+            "context": "📚 OKF records / 🩺 OKF check",
+            "integration_id": 15368
+          }
         ],
         "strict_required_status_checks_policy": false
       },

@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "if [ -x \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf ]; then \"$CLAUDE_PROJECT_DIR\"/node_modules/.bin/okf hook; fi # okf init --claude-hook",
+            "timeout": 30,
+            "type": "command"
+          }
+        ],
+        "matcher": "Edit|Write"
+      }
+    ]
+  }
+}
