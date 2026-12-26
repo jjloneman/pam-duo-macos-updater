@@ -5,7 +5,12 @@
 # - Overrides pnpm's built-in 1-day default.
 #
 # - Value is in minutes.
+#
+# - The owner's own packages are the one exception, so a fix to them is usable
+#   the day it ships. What they pull in still waits.
 minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - "@jjloneman/*"
 
 # Write exact versions on `pnpm add`, so the lockfile is the only thing that
 # moves a dependency.
