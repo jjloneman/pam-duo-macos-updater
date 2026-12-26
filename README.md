@@ -9,6 +9,7 @@
 [![pnpm version pam-duo-macos-updater uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fpam-duo-macos-updater%2Fmain%2Fpackage.json&search=%22packageManager%22%3A%20%22pnpm%40%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29&replace=%241&label=pnpm&color=F69220&logo=pnpm&logoColor=white)](https://pnpm.io/)
 [![Prettier version pam-duo-macos-updater uses](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fpam-duo-macos-updater%2Fmain%2Fpackage.json&search=%22prettier%22%3A%20%22%28%5B0-9%5D%2B%5C.%5B0-9%5D%2B%5C.%5B0-9%5D%2B%29%22&replace=%241&label=Prettier&color=F7B93E&logo=prettier&logoColor=white)](https://prettier.io/)
 [![CodeQL status](https://img.shields.io/github/actions/workflow/status/jjloneman/pam-duo-macos-updater/github-code-scanning%2Fcodeql?branch=main&label=CodeQL&logo=github&logoColor=white)](https://github.com/jjloneman/pam-duo-macos-updater/actions/workflows/github-code-scanning/codeql)
+[![OKF version of pam-duo-macos-updater's records](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fpam-duo-macos-updater%2Fmain%2Fdocs%2Fdecisions%2Findex.md&search=okf_version%3A%20%22%28.%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF)](https://github.com/jjloneman/pam-duo-macos-updater/blob/main/docs/decisions/index.md)
 
 <!-- jj-kit-badges:end -->
 
@@ -205,23 +206,28 @@ pnpm install
 pnpm check
 pnpm test
 pnpm coverage
+pnpm okf:verify
 ```
 
 - **`pnpm install`** installs the repo's tooling, such as the formatter and
   Changesets, and turns on the git hooks.
 - **`pnpm check`** formats, writes the badges at the top of this page, checks
-  the size of `AGENTS.md`, lints and tests.
+  the size of `AGENTS.md`, lints, tests and checks the records in `docs/`.
 - **`pnpm test`** runs the tests on their own.
 - **`pnpm coverage`** runs the tests with a line tracer, and prints each file's
   coverage and missed lines.
+- **`pnpm okf:verify`** is for the owner. It lists the records that need a
+  sign-off, and commits the ones they pick as verified.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the rest of the setup.
 
 ## 📚 Docs
 
 Records are
-[Open Knowledge Format](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-v0.2 bundles. Everything is an agent-written draft until its owner signs it off.
+[Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/527e81aff55992be21507e97004286789126f88c/SPEC.md)
+v0.3 bundles, checked by [okf-tools](https://github.com/jjloneman/okf-tools).
+Everything is an agent-written draft until its owner signs it off, from a
+terminal, a pull request or the OKF dashboard issue.
 
 - [docs/decisions/](docs/decisions/index.md): why it's built the way it is.
 - [docs/references/](docs/references/index.md): facts, including the
