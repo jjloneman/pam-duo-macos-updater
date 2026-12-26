@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@jjloneman/okf-tools/schema.json",
+  "bundles": ["docs/decisions", "docs/playbooks", "docs/references"],
+  "displayNames": {
+    // Shows the username alone.
+    "human:jjloneman": null
+  },
+  "rules": {
+    "extends": "recommended-tags",
+    "issue-links": [
+      "error",
+      {
+        "url": "https://github.com/jjloneman/pam-duo-macos-updater/issues/"
+      }
+    ],
+    "wikilink": "error"
+  },
+  // Only these GitHub logins can sign off from a pull request or the dashboard.
+  "signers": {
+    "jjloneman": "human:jjloneman"
+  },
+  "verifiedBy": "human:jjloneman"
+}
