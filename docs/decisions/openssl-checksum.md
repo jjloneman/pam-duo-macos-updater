@@ -1,22 +1,20 @@
 ---
 type: Decision
-title: What confirms OpenSSL's download
+title: "What confirms OpenSSL's download"
 description:
-  An OpenSSL download will be built only when GitHub has locked its release or
-  Homebrew's checksum matches, unless a person types a checksum for that build.
+  "An OpenSSL download will be built only when GitHub has locked its release or
+  Homebrew's checksum matches, unless a person types a checksum for that build."
 tags:
-  [
-    checksum,
-    homebrew,
-    immutable-release,
-    integrity,
-    openssl,
-    signature,
-    supply-chain,
-    tampering,
-  ]
+  - checksum
+  - homebrew
+  - immutable-release
+  - integrity
+  - openssl
+  - signature
+  - supply-chain
+  - tampering
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T08:34:14Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T08:34:14Z" }
 sources:
   - id: github-immutable
     resource: https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases

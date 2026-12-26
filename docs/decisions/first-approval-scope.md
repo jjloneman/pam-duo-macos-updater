@@ -1,30 +1,37 @@
 ---
 type: Decision
-title: What the first approval authorizes
+title: "What the first approval authorizes"
 description:
-  An approval unlocks sudo for any command in that terminal, so the docs promise
-  only what the root-owned helper guarantees, and narrowing the approval is left
-  to issue 30.
-tags: [duo, pushinfo, root, security, sudo, ticket, timestamp]
+  "An approval unlocks sudo for any command in that terminal, so the docs
+  promise only what the root-owned helper guarantees, and narrowing the approval
+  is left to issue 30."
+tags:
+  - duo
+  - pushinfo
+  - root
+  - security
+  - sudo
+  - ticket
+  - timestamp
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:29:37Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T06:29:37Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 sources:
+  - id: apple-sudo-check
+    resource: https://github.com/apple-oss-distributions/sudo/blob/sudo-114.100.11/sudo/plugins/sudoers/check.c
+    title: Apple's sudo source, check.c
+  - id: duo-pam-manual
+    resource: https://github.com/duosecurity/duo_unix/blob/master/pam_duo/pam_duo.8
+    title: pam_duo manual
+  - id: duo-pam-source
+    resource: https://github.com/duosecurity/duo_unix/blob/master/pam_duo/pam_duo.c
+    title: Duo Unix source, pam_duo.c
   - id: sudo-manual
     resource: https://www.sudo.ws/docs/man/sudo.man/
     title: sudo manual
   - id: sudoers-manual
     resource: https://www.sudo.ws/docs/man/sudoers.man/
     title: sudoers manual
-  - id: apple-sudo-check
-    resource: https://github.com/apple-oss-distributions/sudo/blob/sudo-114.100.11/sudo/plugins/sudoers/check.c
-    title: Apple's sudo source, check.c
-  - id: duo-pam-source
-    resource: https://github.com/duosecurity/duo_unix/blob/master/pam_duo/pam_duo.c
-    title: Duo Unix source, pam_duo.c
-  - id: duo-pam-manual
-    resource: https://github.com/duosecurity/duo_unix/blob/master/pam_duo/pam_duo.8
-    title: pam_duo manual
 ---
 
 # What the first approval authorizes

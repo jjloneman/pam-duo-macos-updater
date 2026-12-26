@@ -1,13 +1,21 @@
 ---
 type: Decision
-title: Why it builds from source
+title: "Why it builds from source"
 description:
-  The module and its OpenSSL are compiled from source with root-owned paths
-  built in, because Homebrew's copies depend on files the user can write.
-tags: [build, openssl, pam, security]
+  "The module and its OpenSSL are compiled from source with root-owned paths
+  built in, because Homebrew's copies depend on files the user can write."
+tags:
+  - build
+  - compile
+  - duo
+  - homebrew
+  - openssl
+  - pam
+  - security
+  - static-linking
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T08:22:42Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T08:22:42Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix

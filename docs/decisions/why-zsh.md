@@ -1,13 +1,20 @@
 ---
 type: Decision
-title: Why zsh
+title: "Why zsh"
 description:
-  It stays in zsh because root needs a root-owned shell that ships with macOS, a
-  text helper can be reviewed, and runtime speed doesn't matter here.
-tags: [language-choice, macos, zsh]
+  "It stays in zsh because root needs a root-owned shell that ships with macOS,
+  a text helper can be reviewed, and runtime speed doesn't matter here."
+tags:
+  - go
+  - language-choice
+  - macos
+  - python
+  - rust
+  - shell
+  - zsh
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-26T08:08:38Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T08:08:38Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 ---
 
 # Why zsh

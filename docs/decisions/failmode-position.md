@@ -1,12 +1,19 @@
 ---
 type: Decision
-title: Why failmode must come before other settings
+title: "Why failmode must come before other settings"
 description:
-  Duo stops at the first config line it can't read, so the helper will accept
-  only ikey, skey and host above failmode = secure.
-tags: [config, duo, fail-open, failmode, ini, parser, typo]
+  "Duo stops at the first config line it can't read, so the helper will accept
+  only ikey, skey and host above failmode = secure."
+tags:
+  - config
+  - duo
+  - fail-open
+  - failmode
+  - ini
+  - parser
+  - typo
 status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:28:20Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:28:20Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
