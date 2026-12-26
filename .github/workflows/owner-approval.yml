@@ -1,0 +1,45 @@
+name: 🔏 Owner approval
+
+# A review reruns the check, so the version PR's verdict follows the owner's
+# latest review.
+on:
+  pull_request: {}
+  pull_request_review:
+    types: [dismissed, submitted]
+
+# Nothing by default; each job grants only what it uses.
+permissions: {}
+
+# The job's `name` is a required status check in `.github/rulesets/main.json`,
+# so renaming it means updating the ruleset too.
+#
+# - No `concurrency` group: the job reads the reviews live, so any run's
+#   verdict is current, and a cancelled run could be the newest one, which is
+#   all a required check reads.
+jobs:
+  # Fails the version PR until the owner approves its latest commit. Every
+  # other PR skips the job, which counts as passing.
+  owner-approval:
+    name: 🔏 Owner approval
+    if: >-
+      ${{ github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'changeset-release/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    steps:
+      # The action needs only Node, with no checkout or install, since it reads
+      # the PR and its reviews from the API.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      # The owner is matched by user ID, since a login can be renamed and
+      # reassigned; the login is only for messages.
+      - uses: jjloneman/jj-kit/actions/owner-approval@ba6e12ee835cd3666d490be60c06e291ebf246b7 # owner-approval@0.1.1
+        with:
+          approver-id: "16791848"
+          approver-login: jjloneman
+          version-branch: changeset-release/main

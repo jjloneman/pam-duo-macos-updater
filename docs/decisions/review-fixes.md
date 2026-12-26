@@ -1,7 +1,10 @@
 ---
 type: Decision
 title: Fixes found in review
-description: What code reviews and the owner's review found wrong in this repo's lint, test and coverage tooling, what prevents each now, and how that's verified, so similar work can fail faster.
+description:
+  What code reviews and the owner's review found wrong in this repo's lint, test
+  and coverage tooling, what prevents each now, and how that's verified, so
+  similar work can fail faster.
 tags: [linting, review, testing, zsh]
 status: stable
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T06:48:05Z }
@@ -10,13 +13,19 @@ verified: { by: human:jjloneman, at: 2026-11-11T22:29:32Z }
 
 # Fixes found in review
 
-Six rounds of code review on [issue 1](https://github.com/jjloneman/pam-duo-macos-updater/issues/1) kept finding the same kinds of mistake, so this records them for anyone writing similar tooling.
+Six rounds of code review on
+[issue 1](https://github.com/jjloneman/pam-duo-macos-updater/issues/1) kept
+finding the same kinds of mistake, so this records them for anyone writing
+similar tooling.
 
 ## Decision
 
-- **Git hook fixes are documented in the hooks themselves,** guard by guard, each marked Tested or Probed. See `.githooks/pre-commit` and `.githooks/pre-push`.
+- **Git hook fixes are documented in the hooks themselves,** guard by guard,
+  each marked Tested or Probed. See `.githooks/pre-commit` and
+  `.githooks/pre-push`.
 - **Everything else that went wrong is listed here,** with what prevents it now.
-- **After each fix, a lint rule or an `AGENTS.md` line is considered,** as [AGENTS.md](../../AGENTS.md#-documenting-fixes) requires.
+- **After each fix, a lint rule or an `AGENTS.md` line is considered,** as
+  [AGENTS.md](../../AGENTS.md#-documenting-fixes) requires.
 
 ## Silent passes
 
@@ -58,7 +67,9 @@ These were the most serious, because a broken check looked like a clean run.
 
 ## Found in issue 2
 
-Five reviews of the coverage tool, the test runner and the import found these. Coverage rows are verified by `test/coverage.test.zsh`, and the plist and sandbox rows by the harness.
+Five reviews of the coverage tool, the test runner and the import found these.
+Coverage rows are verified by `test/coverage.test.zsh`, and the plist and
+sandbox rows by the harness.
 
 | What failed                                                                                                                                                                              | What prevents it now                                                                                                                        |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -86,7 +97,8 @@ Five reviews of the coverage tool, the test runner and the import found these. C
 | A test case outside a `test_*` function was reported at line 0                                                                                                                           | Only `test_*` functions need `describe`                                                                                                     |
 | The trailing-comment check flagged long legacy code with a short comment                                                                                                                 | Only a comment that starts before column 80 is measured                                                                                     |
 
-- **No lint rule added:** each is a fault in one tool's logic rather than a pattern a rule could catch.
+- **No lint rule added:** each is a fault in one tool's logic rather than a
+  pattern a rule could catch.
 
 ## Found in issue 15
 
@@ -96,28 +108,37 @@ A docs-only PR's CI run failed two harness checks, which passed on re-run.
 | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The closing-terminal case waited only for the swapped marker to exist, but the helper writes it as `pending` before setting its trap and moving the module in, so CI compared too early and sent `HUP` that killed the helper with 129, not 4 | The case waits, for up to 30 seconds, until the marker holds this run's ID, and checks that it got there before signalling | Stalling the helper after `pending` failed the old wait every time and passes the new one, and 60 runs side by side under CPU load all passed (tested 2026-11-11) |
 
-- **An `AGENTS.md` trap line was added** rather than a lint rule, because whether a wait proves a trap is set needs reading the code it waits on.
+- **An `AGENTS.md` trap line was added** rather than a lint rule, because
+  whether a wait proves a trap is set needs reading the code it waits on.
 
 ## Found in issue 17
 
-Converting the helper took it off the legacy list, and `pnpm coverage` then failed although `pnpm check` passed.
+Converting the helper took it off the legacy list, and `pnpm coverage` then
+failed although `pnpm check` passed.
 
 | What failed                                                                                                                                                                                  | What prevents it now                                                                           | Verified by                                                                                              |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------- |
 | Lint's test of the repo linted the traced scratch copy, where coverage inserts a 267-column trap as line 2 of each file, so the first converted file failed `line_width` only under coverage | Coverage exports `COVERAGE_REPO_ROOT`, and that test lints the untraced original when it's set | `pnpm coverage` failed on the converted helper before the change and passed after it (tested 2026-11-11) |
 
-- **No lint rule added:** it was the test's choice of folder, not a pattern in the code.
+- **No lint rule added:** it was the test's choice of folder, not a pattern in
+  the code.
 
 ## Why
 
-- **Lint and tests are what the rest of this project trusts,** so a false pass costs more than a false alarm.
-- **Grep-style checks can't fully parse zsh.** Writing down what they got wrong shows where the next gap is likely to be.
+- **Lint and tests are what the rest of this project trusts,** so a false pass
+  costs more than a false alarm.
+- **Grep-style checks can't fully parse zsh.** Writing down what they got wrong
+  shows where the next gap is likely to be.
 
 ## Consequences
 
-- **One check can't be reliable, and stays with review:** whether `$'...'` sits inside double quotes, which the masked views can't tell apart.
-- **Not added as lint rules:** requiring a check on every external command, which would flag nearly every line, and requiring tests to clear git's variables, which one helper file already does.
+- **One check can't be reliable, and stays with review:** whether `$'...'` sits
+  inside double quotes, which the masked views can't tell apart.
+- **Not added as lint rules:** requiring a check on every external command,
+  which would flag nearly every line, and requiring tests to clear git's
+  variables, which one helper file already does.
 
 ## Not verified
 
-- The issue 1 rows were found before the tool was imported. Only the issue 2 and issue 15 rows have run against it.
+- The issue 1 rows were found before the tool was imported. Only the issue 2 and
+  issue 15 rows have run against it.

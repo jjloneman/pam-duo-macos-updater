@@ -14,7 +14,38 @@ concurrency:
 # Nothing by default; each job grants only what it uses.
 permissions: {}
 
+# Each job's `name` is a required status check in `.github/rulesets/main.json`,
+# so renaming one means updating the ruleset too.
 jobs:
+  # Every PR adds or edits a changeset, except two kinds.
+  #
+  # - Renovate's PRs skip the check by branch, as AGENTS.md says they carry no
+  #   changeset.
+  #
+  # - The version PR skips the whole job, which counts as passing.
+  changeset:
+    name: 🦋 Changeset
+    if: >-
+      ${{ github.event_name == 'pull_request' && !(
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.head_ref == 'changeset-release/main' &&
+      github.event.pull_request.user.login == 'github-actions[bot]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The full history, so the base branch exists to diff against.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
+
+      - uses: jjloneman/jj-kit/actions/require-changeset@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # require-changeset@0.3.0
+        with:
+          skip-branches: renovate/**
+
   check:
     name: 🧪 Format, lint, and test
     # The tool targets macOS and its /bin/zsh, so this can't run on Linux.
@@ -22,17 +53,54 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       # The runner's zsh may differ from the 5.9 the rules were tested on.
       - run: /bin/zsh --version
 
-      - uses: ./.github/actions/setup
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm format:check
+      - run: pnpm badges:check
+
+      # After the format check, so it measures AGENTS.md as Prettier wraps it.
+      - run: pnpm agents:size
+
       - run: pnpm lint
       - run: pnpm test
+
+  # Installs only `dependencies`, as `release.yml`'s write-access job does, so
+  # a package that job needs but that install misses fails here, not on `main`.
+  release-install:
+    name: 🚀 Release install
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Shallow, like the release job's checkout, so it fails where that would.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
+        with:
+          cache: false
+          install: root
+
+      # Runs the CLI as changesets/action does, `node` on its `bin.js`.
+      #
+      # - The made-up changeset gives it work on any branch, so it loads the
+      #   config and the changelog package.
+      #
+      # - The runner discards everything it writes.
+      - name: 🦋 Version a made-up changeset
+        run: |
+          printf '%s\n' '---' '"pam-duo-macos-updater": patch' '---' '' \
+            'Check the narrow release install.' \
+            > .changeset/ci-release-install.md
+
+          node node_modules/@changesets/cli/bin.js version
 
   workflows:
     name: 🤖 Lint workflows
@@ -41,9 +109,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: docker://rhysd/actionlint:1.7.12
+      - uses: docker://rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
         with:
           args: -color
