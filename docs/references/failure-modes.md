@@ -1,7 +1,9 @@
 ---
 type: Reference
 title: Failure modes
-description: What each module does when a command, file operation or signal fails, and what that leaves in place, one table per module.
+description:
+  What each module does when a command, file operation or signal fails, and what
+  that leaves in place, one table per module.
 tags: [failure-modes, pam, root]
 status: draft
 generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:35:17Z }
@@ -10,11 +12,16 @@ verified: { by: human:jjloneman, at: 2026-11-11T22:29:32Z }
 
 # Failure modes
 
-One table per module, added as each one is converted. Each row is Inference, from reading the code on 2026-11-11, unless it says otherwise. Linking each row to its test, or to its reason in `test/real-only.txt`, comes with the harness split in issue 4.
+One table per module, added as each one is converted. Each row is Inference,
+from reading the code on 2026-11-11, unless it says otherwise. Linking each row
+to its test, or to its reason in `test/real-only.txt`, comes with the harness
+split in issue 4.
 
 ## The helper
 
-`libexec/pam-duo-macos-updater-root` swaps in a verified module as root. Its exit codes are in [Exit codes](exit-codes.md). A failure before the swap refuses, unless its row below says otherwise. Every failure after it restores.
+`libexec/pam-duo-macos-updater-root` swaps in a verified module as root. Its
+exit codes are in [Exit codes](exit-codes.md). A failure before the swap
+refuses, unless its row below says otherwise. Every failure after it restores.
 
 | Step                       | Failure                                                                                          | What happens                                                                                                                                                                                                  |                             Exit |
 | :------------------------- | :----------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------: |
