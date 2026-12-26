@@ -36,22 +36,27 @@ Cisco. See [README.md](README.md).
   rule, where each must pass or fail on its own, so an easy form can't hide a
   missed hard one. They're excluded from formatting, because many are
   deliberately wrong.
-- `docs/decisions/`, `docs/references/`, `docs/playbooks/`: OKF v0.2 bundles.
+- `docs/decisions/`, `docs/references/`, `docs/playbooks/`: OKF v0.3 bundles,
+  with their settings in `okf.config.json`.
+- `.claude/skills/okf-*/` and the hook in `.claude/settings.json`: written by
+  `okf init`, so never edit them by hand.
 - `.githooks/`: `pre-commit` formats staged files and lints an export of the
   index, refusing a partly staged file, and `pre-push` lints an export of every
   commit the push adds, skipping ones from before `scripts/lint.zsh` existed. CI
   runs formatting and tests on what's pushed. `pnpm install` turns them on.
 - `.changeset/`: pending changesets.
 - `.github/workflows/`: `ci.yml`, `release.yml`, `renovate.yml`,
-  `owner-approval.yml`, which holds the version PR for the owner's review, and
-  `scorecard.yml`, which publishes an OpenSSF Scorecard result.
+  `owner-approval.yml`, which holds the version PR for the owner's review,
+  `scorecard.yml`, which publishes an OpenSSF Scorecard result, and three
+  `okf-*-caller.yml` files, which check records and let the owner sign them off.
 - `.github/rulesets/main.json`: `main`'s branch rules, kept as code. Editing it
   changes nothing on GitHub until the owner has it applied.
 
 The formatter config, setup action and release steps come from
-[jj-kit](https://github.com/jjloneman/jj-kit), the owner's shared repo tooling.
-[What comes from jj-kit](docs/decisions/repo-tooling.md) says what stays local
-and why.
+[jj-kit](https://github.com/jjloneman/jj-kit), the owner's shared repo tooling,
+and the record checks from [okf-tools](https://github.com/jjloneman/okf-tools).
+[What comes from jj-kit and okf-tools](docs/decisions/repo-tooling.md) says what
+stays local and why.
 
 Planned, per issue 1: `lib/`, which issue 3 splits the script into.
 
@@ -158,14 +163,17 @@ checks.
 ## ✅ Checks
 
 - **`pnpm check`** formats, writes the README's badges, checks this file's size,
-  lints and tests. Run it once over a batch of edits.
+  lints, tests and checks the records. Run it once over a batch of edits.
   - **`pnpm badges`** writes the row from `package.json` and the workflows, so
     change its settings under `jj-kit.badges` there, never the row.
   - **`pnpm agents:size`** fails once this file passes 24 KiB, since Codex
     silently stops reading at 32 KiB.
-- **CI** runs the same checks on a macOS runner, plus `actionlint`, the
-  changeset check, and `🚀 Release install`, which rehearses the release job's
-  install.
+  - **`pnpm okf:check`** checks the records, warnings included.
+  - **`pnpm okf:callers`** fails when what `okf init` wrote is out of date, such
+    as after an okf-tools bump. Run `pnpm exec okf init` to fix it.
+- **CI** runs the same checks on a macOS runner, except the record check, which
+  has a workflow of its own. It adds `actionlint`, the changeset check, and
+  `🚀 Release install`, which rehearses the release job's install.
 - **Pin every action by commit SHA,** with its version in a comment, as
   `@<sha> # v1.2.3`, or `@<sha> # <name>@1.2.3` for jj-kit's. Renovate moves
   both parts, and can't read any other form of a jj-kit pin. A Docker image is
@@ -188,15 +196,21 @@ checks.
 ## 📝 OKF records
 
 - **Agents write `status: draft`,** and record themselves in `generated`.
-- **`verified` needs the owner's approval,** either by editing the record
-  themselves or by telling an agent to verify named records. Writing or editing
-  a record never implies approval.
+- **`verified` needs the owner's approval.** They run `pnpm okf:verify`, check a
+  box on the OKF dashboard issue or in a pull request's sign-off comment,
+  comment `/okf verify`, run the sign-off workflow by hand, or tell an agent to
+  verify named records.
+- **An agent never checks a sign-off box, comments `/okf verify` or runs the
+  sign-off workflow,** even when signed in as the owner, because GitHub would
+  record it as the owner's own. It runs `okf leave-draft` only when the owner
+  asks it to leave named drafts.
 - **Check a record's `verified` field** before changing the behavior it
   describes.
 - **Write records fresh for the public.** Mark each claim as tested, sourced or
   inferred, with a date.
-- **Every record** has `tags` and is listed in its bundle's `index.md`, which
-  lint checks.
+- **Lint checks a record's required fields** and that its bundle's `index.md`
+  lists it, since `okf check` passes a record with no `generated`, or a
+  signed-off one with no `status`. The git hooks run only lint.
 
 ## ✍️ Commit conventions
 
@@ -224,9 +238,9 @@ and fully lowercase after the prefix, with a `-` bullet body when needed.
 [Changesets](https://github.com/changesets/changesets) writes the changelog and
 versions. Nothing is published to npm, because `package.json` is `private`.
 
-- **Every PR carries a changeset** (`pnpm changeset`), except Renovate's and the
-  version PR. `feat` is a minor bump and everything else a patch. CI's
-  `🦋 Changeset` job checks it.
+- **Every PR carries a changeset** (`pnpm changeset`), except Renovate's, the
+  version PR and the OKF dashboard's, from `okf-sign-off/dashboard`. `feat` is a
+  minor bump and everything else a patch. CI's `🦋 Changeset` job checks it.
 - **Write a changeset's summary as plain text,** with no gitmoji or bold label
   in front, because the changelog adds both from the squash commit's subject.
 - **`release.yml`** keeps a rolling `chore(release): 🚀 version packages` PR
@@ -249,7 +263,8 @@ Renovate waits the same time. Never relax it.
 
 - **The one exception is the owner's own `@jjloneman/*` packages,** and jj-kit's
   actions, which the owner approved on 2026-12-25. What they pull in still
-  waits.
+  waits, except in okf-tools' sign-off and dashboard workflows, which install it
+  with no lockfile.
 - **No git dependencies,** because the moratorium doesn't hold those back.
 
 ## 🔐 Public repo rules
@@ -278,3 +293,30 @@ Renovate waits the same time. Never relax it.
 - **On a Mac, prefer `trash` over `rm` when deleting by hand,** so a mistake can
   be undone. The scripts' own cleanup of their temporary folders still uses
   `rm`, as `trash` isn't on CI or older Macs.
+
+<!-- okf:start -->
+<!-- Written by `okf init` from @jjloneman/okf-tools. Run it again to refresh
+this block, and keep the repo's own rules outside it. -->
+
+## OKF records
+
+The Markdown files in the folders that `bundles` lists in the okf config,
+`okf.config.json` or the `okf` key of `package.json`, are Open Knowledge Format
+records, whose sign-offs okf-tools tracks.
+
+- **Run `okf guide` before you add, edit, move or verify a record**, through the
+  repo's package manager, such as `pnpm exec okf guide`. It prints the full
+  rules for the installed version, such as which edits need no re-stamp.
+- **Start a record with `okf new`**, and re-stamp one you edit, its frontmatter
+  included, with `okf touch`. Never type `generated` by hand.
+- **When only a file a record cites changed, don't re-stamp it.** If the record
+  still holds, tell the person it needs signing off again.
+- **Never add or change a `verified` entry yourself.** Run `okf verify --yes`
+  only when the person asks, naming the records they approved, and never as a
+  side effect of an edit.
+- **Run `okf check` after editing records**, and fix the errors it reports in
+  them before you hand back.
+- **This repo's own rules on a record's `status` and `tags` win** over the
+  guide's.
+
+<!-- okf:end -->

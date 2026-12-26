@@ -36,8 +36,11 @@ This also turns on the git hooks in `.githooks/`, by setting this clone's
 pnpm check
 ```
 
-This formats, writes the README's badges, checks the size of `AGENTS.md`, lints
-and tests. CI runs the same checks on a macOS runner.
+This formats, writes the README's badges, checks the size of `AGENTS.md`, lints,
+tests, and checks the records in `docs/`. CI runs the same checks.
+
+- **If you change a record,** run `pnpm exec okf guide` first for the rules, and
+  leave it a draft. Only the maintainer signs records off.
 
 ```sh
 pnpm coverage

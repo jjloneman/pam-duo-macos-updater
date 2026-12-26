@@ -107,8 +107,8 @@
     /*
      * jj-kit is the owner's, so its packages and actions skip the moratorium.
      *
-     * - These two rules come last, since a later rule that sets the same option
-     *   wins.
+     * - These two rules follow the groups above, since a later rule that sets
+     *   the same option wins.
      *
      * - The slug keeps them out of the root group's branch, which would mix
      *   them with updates that wait 7 days.
@@ -122,6 +122,27 @@
       groupSlug: "jj-kit",
       matchPackageNames: ["@jjloneman/jj-kit-*", "jjloneman/jj-kit"],
       matchUpdateTypes: ["minor", "patch"],
+    },
+
+    /*
+     * okf-tools is the owner's too, and moves on a branch of its own.
+     *
+     * - `okf init` pins its workflows to the installed release's commit, so
+     *   Renovate must not move them apart from the package.
+     *
+     * - A bump fails `okf:callers` until `pnpm exec okf init` is run on its
+     *   branch, which would hold up anything grouped with it.
+     */
+    {
+      enabled: false,
+      matchManagers: ["github-actions"],
+      matchPackageNames: ["jjloneman/okf-tools"],
+    },
+    {
+      groupName: "okf-tools",
+      groupSlug: "okf-tools",
+      matchPackageNames: ["@jjloneman/okf-tools"],
+      minimumReleaseAge: "0 days",
     },
   ],
 

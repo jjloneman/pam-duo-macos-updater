@@ -1,14 +1,21 @@
 ---
 type: Decision
-title: Why the helper is root-owned
+title: "Why the helper is root-owned"
 description:
-  The script's root work is in one self-contained, root-owned helper that
+  "The script's root work is in one self-contained, root-owned helper that
   sources nothing, so a changed helper can't run until a person installs it,
-  though an edited script can still misuse an approval.
-tags: [pam, root, security, sudo]
+  though an edited script can still misuse an approval."
+tags:
+  - install-helper
+  - pam
+  - privilege-escalation
+  - root
+  - security
+  - sudo
+  - tampering
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T06:24:49Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T06:24:49Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 ---
 
 # Why the helper is root-owned

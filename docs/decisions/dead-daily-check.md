@@ -1,27 +1,33 @@
 ---
 type: Decision
-title: How a dead daily check gets noticed
+title: "How a dead daily check gets noticed"
 description:
-  Each good daily check will put off a warning held by ntfy, so the phone hears
-  only when checks stop, and install will run a check at once.
+  "Each good daily check will put off a warning held by ntfy, so the phone hears
+  only when checks stop, and install will run a check at once."
 tags:
-  [alerts, daily-check, dead-mans-switch, heartbeat, launchd, monitoring, ntfy]
+  - alerts
+  - daily-check
+  - dead-mans-switch
+  - heartbeat
+  - launchd
+  - monitoring
+  - ntfy
 status: stable
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:42:04Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:42:04Z" }
+verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 sources:
   - id: apple-launchd-guide
     resource: https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html
     title: Creating Launch Daemons and Agents
-  - id: ntfy-publish
-    resource: https://docs.ntfy.sh/publish/
-    title: ntfy - publishing, scheduled delivery and limits
   - id: launchctl-manual
     resource: man:launchctl
     title: launchctl manual, macOS 27.3.1
   - id: launchd-plist-manual
     resource: man:launchd.plist
     title: launchd.plist manual, macOS 27.3.1
+  - id: ntfy-publish
+    resource: https://docs.ntfy.sh/publish/
+    title: ntfy - publishing, scheduled delivery and limits
 ---
 
 # How a dead daily check gets noticed

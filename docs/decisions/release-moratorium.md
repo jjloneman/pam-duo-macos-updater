@@ -1,22 +1,22 @@
 ---
 type: Decision
-title: What the 7-day wait covers
+title: "What the 7-day wait covers"
 description:
-  A release will have to be 7 days old, and so will its tarball by its own
-  server's date, so a file swapped on an old release waits too.
+  "A release will have to be 7 days old, and so will its tarball by its own
+  server's date, so a file swapped on an old release waits too."
 tags:
-  [
-    checksum,
-    download,
-    last-modified,
-    moratorium,
-    release,
-    supply-chain,
-    tarball,
-  ]
-status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T08:22:42Z }
-verified: { by: human:jjloneman, at: 2026-12-25T07:58:37Z }
+  - checksum
+  - download
+  - last-modified
+  - moratorium
+  - release
+  - supply-chain
+  - tarball
+status: stable
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T08:22:42Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 sources:
   - id: github-assets
     resource: https://docs.github.com/en/rest/releases/assets

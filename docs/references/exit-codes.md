@@ -1,13 +1,20 @@
 ---
 type: Reference
-title: Exit codes
+title: "Exit codes"
 description:
-  What each exit status of the script and the root-owned helper means, and what
-  has happened to the installed module at each.
-tags: [exit-codes, pam, root]
+  "What each exit status of the script and the root-owned helper means, and what
+  has happened to the installed module at each."
+tags:
+  - errors
+  - exit-codes
+  - helper
+  - pam
+  - restore
+  - root
+  - status
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T01:37:16Z }
-verified: { by: human:jjloneman, at: 2026-11-11T22:29:32Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-10T01:37:16Z" }
+verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
 ---
 
 # Exit codes

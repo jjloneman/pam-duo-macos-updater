@@ -17,10 +17,13 @@ permissions: {}
 # Each job's `name` is a required status check in `.github/rulesets/main.json`,
 # so renaming one means updating the ruleset too.
 jobs:
-  # Every PR adds or edits a changeset, except two kinds.
+  # Every PR adds or edits a changeset, except three kinds.
   #
   # - Renovate's PRs skip the check by branch, as AGENTS.md says they carry no
   #   changeset.
+  #
+  # - The OKF dashboard's sign-off PR skips it by branch too, since okf-tools
+  #   rebuilds that branch and would drop a changeset added to it.
   #
   # - The version PR skips the whole job, which counts as passing.
   changeset:
@@ -44,7 +47,9 @@ jobs:
 
       - uses: jjloneman/jj-kit/actions/require-changeset@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # require-changeset@0.3.0
         with:
-          skip-branches: renovate/**
+          skip-branches: |
+            okf-sign-off/dashboard
+            renovate/**
 
   check:
     name: 🧪 Format, lint, and test
@@ -69,6 +74,10 @@ jobs:
 
       - run: pnpm lint
       - run: pnpm test
+
+      # The okf workflows must be pinned to the installed okf-tools release. The
+      # records themselves are checked by `okf-check-caller.yml`.
+      - run: pnpm okf:callers
 
   # Installs only `dependencies`, as `release.yml`'s write-access job does, so
   # a package that job needs but that install misses fails here, not on `main`.

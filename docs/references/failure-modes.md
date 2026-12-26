@@ -1,13 +1,22 @@
 ---
 type: Reference
-title: Failure modes
+title: "Failure modes"
 description:
-  What each module does when a command, file operation or signal fails, and what
-  that leaves in place, one table per module.
-tags: [failure-modes, pam, root]
-status: draft
-generated: { by: claude-code/claude-opus-5-6, at: 2026-12-25T07:35:17Z }
-verified: { by: human:jjloneman, at: 2026-11-11T22:29:32Z }
+  "What each module does when a command, file operation or signal fails, and
+  what that leaves in place, one table per module."
+tags:
+  - error-handling
+  - failure-modes
+  - lock
+  - pam
+  - restore
+  - root
+  - signals
+status: stable
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:35:17Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
+  - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 ---
 
 # Failure modes

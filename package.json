@@ -22,12 +22,16 @@
     "badges": "jj-kit-readme-badges README.md",
     "badges:check": "jj-kit-readme-badges --check README.md",
     "changeset": "changeset",
-    "check": "pnpm format && pnpm badges && pnpm agents:size && pnpm lint && pnpm test",
+    "check": "pnpm format && pnpm badges && pnpm agents:size && pnpm lint && pnpm test && pnpm okf:callers && pnpm okf:check",
     "coverage": "/bin/zsh -f scripts/coverage.zsh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "/bin/zsh -f scripts/lint.zsh",
-    "prepare": "git config --local --get core.hooksPath >/dev/null || git config core.hooksPath .githooks || true",
+    "okf:callers": "okf init --check --no-git-config",
+    "okf:check": "okf check --strict",
+    "okf:index": "okf index",
+    "okf:verify": "okf verify",
+    "prepare": "git config --local --get core.hooksPath >/dev/null || git config core.hooksPath .githooks || true; okf init --git-config-only || true",
     "test": "/bin/zsh -f scripts/test.zsh"
   },
   "dependencies": {
@@ -39,6 +43,7 @@
     "@jjloneman/jj-kit-agents-size": "0.1.0",
     "@jjloneman/jj-kit-prettier-config": "0.2.0",
     "@jjloneman/jj-kit-readme-badges": "0.3.0",
+    "@jjloneman/okf-tools": "0.9.1",
     "prettier": "3.9.10"
   },
   "packageManager": "pnpm@12.22.0",
@@ -50,6 +55,12 @@
           "image": "https://img.shields.io/github/actions/workflow/status/jjloneman/pam-duo-macos-updater/github-code-scanning%2Fcodeql?branch=main&label=CodeQL&logo=github&logoColor=white",
           "label": "CodeQL",
           "link": "https://github.com/jjloneman/pam-duo-macos-updater/actions/workflows/github-code-scanning/codeql"
+        },
+        {
+          "alt": "OKF version of pam-duo-macos-updater's records",
+          "image": "https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjjloneman%2Fpam-duo-macos-updater%2Fmain%2Fdocs%2Fdecisions%2Findex.md&search=okf_version%3A%20%22%28.%2A%29%22&replace=v%241&label=%F0%9F%93%9A%20OKF",
+          "label": "OKF",
+          "link": "https://github.com/jjloneman/pam-duo-macos-updater/blob/main/docs/decisions/index.md"
         }
       ],
       "prettier": true,

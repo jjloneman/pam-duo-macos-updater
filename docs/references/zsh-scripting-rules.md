@@ -1,13 +1,20 @@
 ---
 type: Reference
-title: Zsh scripting rules
+title: "Zsh scripting rules"
 description:
-  Every code and lint rule this repo uses for zsh, each marked Tested, Source or
-  Inference with its date, plus which linters support zsh.
-tags: [linting, shell, zsh]
+  "Every code and lint rule this repo uses for zsh, each marked Tested, Source
+  or Inference with its date, plus which linters support zsh."
+tags:
+  - conventions
+  - formatter
+  - linting
+  - prettier
+  - shell
+  - shellcheck
+  - zsh
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T03:20:57Z }
-verified: { by: human:jjloneman, at: 2026-11-11T22:29:32Z }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-07T03:20:57Z" }
+verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
 sources:
   - id: chazelas-arith
     resource: https://www.zsh.org/mla/workers/2021/msg01243.html
