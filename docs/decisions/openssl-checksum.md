@@ -13,8 +13,9 @@ tags:
   - signature
   - supply-chain
   - tampering
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T08:34:14Z" }
+verified: { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 sources:
   - id: github-immutable
     resource: https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases

@@ -16,8 +16,9 @@ tags:
   - renovate
   - scorecard
   - sign-off
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T09:28:33Z" }
+verified: { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 ---
 
 # What comes from jj-kit and okf-tools

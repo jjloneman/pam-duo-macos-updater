@@ -13,9 +13,11 @@ tags:
   - pam
   - security
   - static-linking
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T08:22:42Z" }
-verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix

@@ -12,8 +12,9 @@ tags:
   - ini
   - parser
   - typo
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:28:20Z" }
+verified: { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
