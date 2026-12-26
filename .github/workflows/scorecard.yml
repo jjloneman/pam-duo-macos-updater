@@ -1,0 +1,27 @@
+name: 🛡️ Scorecard
+
+# Publishes the repo's OpenSSF Scorecard result, which the README's badge
+# shows.
+#
+# - It never runs on a PR, so it can't be a required check.
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Every Sunday at 14:15 UTC, so the result stays current in a quiet week.
+    - cron: "15 14 * * SUN"
+
+# Nothing by default; the job grants exactly what the called job declares,
+# since a called workflow can only lower the caller's token permissions.
+permissions: {}
+
+jobs:
+  scorecard:
+    name: 🛡️ Scorecard
+    permissions:
+      # Signs the result it publishes to api.scorecard.dev.
+      id-token: write
+
+      # Uploads the findings to code scanning.
+      security-events: write
+    uses: jjloneman/jj-kit/.github/workflows/scorecard.yml@d1066d7f9cbe06b0eacd9bebcee9fed941403251 # scorecard@0.1.0

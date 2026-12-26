@@ -4,8 +4,19 @@ on:
   push:
     branches: [main]
 
-# Queue rather than cancel: a cancelled run could be the one on the version
-# PR's merge commit, which is the run that tags.
+  # Run on `main` by hand ("Run workflow") when a version PR's merge released
+  # nothing; re-running an old run would act on its old commit.
+  workflow_dispatch: {}
+
+# One release run at a time, so two never tag or push the version branch at
+# once.
+#
+# - GitHub keeps one pending run per group and cancels it when a newer one
+#   arrives, which can drop the run that should tag.
+#
+# - The next run on `main` with no changeset pending then tags the version it
+#   finds, so a dropped version is never tagged if another version PR merges
+#   first.
 concurrency:
   cancel-in-progress: false
   group: ${{ github.workflow }}
@@ -14,38 +25,68 @@ concurrency:
 permissions: {}
 
 jobs:
+  # Decides what to do with no write access, since this install runs every dev
+  # tool's code. The package is private, so it plans a tag, never an npm
+  # publish, and needs no `build-script`.
+  plan:
+    name: 📦 Plan the release
+
+    # A dispatch on another branch would version or tag from it.
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    outputs:
+      next: ${{ steps.pack.outputs.next }}
+      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    permissions:
+      contents: read
+    steps:
+      # The tags let Changesets see which versions are already tagged.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-tags: true
+          persist-credentials: false
+
+      # No pnpm store cache in either job, so nothing another job saved
+      # reaches a release.
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
+        with:
+          cache: false
+
+      - id: pack
+        uses: jjloneman/jj-kit/actions/pack-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # pack-release@0.1.1
+
+  # Does one of two things, as `plan` decided.
+  #
+  # - With changesets pending, it opens or updates the rolling version PR.
+  #
+  # - With none, as when that PR was just merged, it tags the version and
+  #   creates a GitHub release. Nothing goes to npm, so it needs no
+  #   `id-token: write`.
   release:
     name: 🏷️ Version PR or tag
+    needs: plan
+    if: ${{ needs.plan.outputs.next != 'none' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
     steps:
-      # changesets/action pushes through the API with `github-token`, so no
-      # write token needs to sit on disk during the install.
-      - uses: actions/checkout@v7.0.1
+      # Changesets pushes through the API with `github-token`, so no write
+      # token needs to sit on disk during the install.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
 
-      # Does one of two things, depending on what's pending.
-      #
-      # - With pending changesets, it opens or updates the rolling version PR.
-      #
-      # - With none, as when that PR was just merged, it tags the version and
-      #   creates a GitHub release. The package is private, so nothing reaches
-      #   npm.
-      - id: changesets
-        uses: changesets/action@v2.1.2
+      # Only `dependencies`, which hold the Changesets CLI and its changelog
+      # package, so no dev tool is installed beside a write token.
+      - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
         with:
-          commit-message: "chore(release): 🚀 version packages"
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          pr-title: "chore(release): 🚀 version packages"
-          publish-script: pnpm changeset publish
+          cache: false
+          install: root
 
-      # changesets/action has no assignee or label option, so add them here.
-      - if: ${{ steps.changesets.outputs.pr-number != '' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
-        run: gh pr edit "$PR_NUMBER" --add-assignee jjloneman --add-label "🚀 release" --repo "$GITHUB_REPOSITORY"
+      - uses: jjloneman/jj-kit/actions/version-or-release@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # version-or-release@0.2.1
+        with:
+          assignee: jjloneman
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          next: ${{ needs.plan.outputs.next }}
+          pack-dir-artifact-id: ${{ needs.plan.outputs.pack-dir-artifact-id }}
