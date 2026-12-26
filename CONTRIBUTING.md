@@ -1,6 +1,8 @@
 # 🤝 Contributing
 
-Thanks for your interest. This is one person's project that touches how `sudo` works, so expect careful review, and please open an issue before starting anything large.
+Thanks for your interest. This is one person's project that touches how `sudo`
+works, so expect careful review, and please open an issue before starting
+anything large.
 
 ## 📖 Table of contents
 
@@ -12,15 +14,21 @@ Thanks for your interest. This is one person's project that touches how `sudo` w
 
 ## 🧰 Setup
 
-You need macOS, because the tool targets its `/bin/zsh`, plus Node and pnpm for the formatter and Changesets.
+You need macOS, because the tool targets its `/bin/zsh`, plus Node 26 and pnpm
+for the repo's tooling, such as the formatter and Changesets.
 
 ```sh
 pnpm install
 ```
 
-This also turns on the git hooks in `.githooks/`, by setting this clone's `core.hooksPath`, but only if it has none of its own.
+This also turns on the git hooks in `.githooks/`, by setting this clone's
+`core.hooksPath`, but only if it has none of its own.
 
-- **Your global hooks stop running here,** because a repo's `core.hooksPath` overrides a global one. If you rely on one, such as a secret scanner, don't edit `.githooks/`, which is tracked and could be committed. Instead, point this clone's `core.hooksPath` at a folder of your own whose hooks run yours and then `.githooks/<hook>`. `pnpm install` leaves that setting alone.
+- **Your global hooks stop running here,** because a repo's `core.hooksPath`
+  overrides a global one. If you rely on one, such as a secret scanner, don't
+  edit `.githooks/`, which is tracked and could be committed. Instead, point
+  this clone's `core.hooksPath` at a folder of your own whose hooks run yours
+  and then `.githooks/<hook>`. `pnpm install` leaves that setting alone.
 
 ## ✅ Checks
 
@@ -28,34 +36,49 @@ This also turns on the git hooks in `.githooks/`, by setting this clone's `core.
 pnpm check
 ```
 
-This formats, lints and tests. CI runs the same checks on a macOS runner.
+This formats, writes the README's badges, checks the size of `AGENTS.md`, lints
+and tests. CI runs the same checks on a macOS runner.
 
 ```sh
 pnpm coverage
 ```
 
-This runs the tests with a line tracer and prints each file's coverage. Lines only a real run can reach go in `test/real-only.txt` with a reason, rather than a faked test.
+This runs the tests with a line tracer and prints each file's coverage. Lines
+only a real run can reach go in `test/real-only.txt` with a reason, rather than
+a faked test.
 
-The code conventions and lint rules are in [AGENTS.md](AGENTS.md), with their evidence in the [zsh scripting rules](docs/references/zsh-scripting-rules.md). Three things that may surprise you:
+The code conventions and lint rules are in [AGENTS.md](AGENTS.md), with their
+evidence in the [zsh scripting rules](docs/references/zsh-scripting-rules.md).
+Three things that may surprise you:
 
 - **The argument count is `${#}`.** The formatter corrupts the short form.
-- **A new lint rule needs a fixture,** a bad tree and a good one under `test/fixtures/lint/`.
-- **Tests read like vitest's:** `describe` and `test_case`, with `# Given -`, `# When -` and `# Then -` comments. See [AGENTS.md](AGENTS.md#-tests).
+- **A new lint rule needs a fixture,** a bad tree and a good one under
+  `test/fixtures/lint/`.
+- **Tests read like vitest's:** `describe` and `test_case`, with `# Given -`,
+  `# When -` and `# Then -` comments. See [AGENTS.md](AGENTS.md#-tests).
 
 ## 🔀 Pull requests
 
-- **Titles** follow the [commit conventions](AGENTS.md#️-commit-conventions), because PRs are squash-merged.
-- **Add a changeset** with `pnpm changeset`, for the changelog.
+- **Titles** follow the [commit conventions](AGENTS.md#️-commit-conventions),
+  because PRs are squash-merged.
+- **Add a changeset** with `pnpm changeset`, for the changelog. CI fails without
+  one.
 - **Keep to one concern,** with tests alongside the change.
-- **Never include keys, API hostnames or alert topics,** including in logs and examples.
+- **Never include keys, API hostnames or alert topics,** including in logs and
+  examples.
 
 ## 🧪 What tests can't prove
 
-Tests fake `sudo`, Duo and the compile. Real `sudo`, a real Duo push and a real build are run only by the maintainer, on a real Mac, because a mistake there can lock someone out of `sudo`.
+Tests fake `sudo`, Duo and the compile. Real `sudo`, a real Duo push and a real
+build are run only by the maintainer, on a real Mac, because a mistake there can
+lock someone out of `sudo`.
 
-- **Don't test against your own PAM setup** to try out a change unless you know how to recover from it.
-- **Name anything only a real run can prove** in your PR, rather than writing a test that fakes it.
+- **Don't test against your own PAM setup** to try out a change unless you know
+  how to recover from it.
+- **Name anything only a real run can prove** in your PR, rather than writing a
+  test that fakes it.
 
 ## 🔒 Security problems
 
-Please report these privately, as [SECURITY.md](SECURITY.md) describes, and not in an issue or a PR.
+Please report these privately, as [SECURITY.md](SECURITY.md) describes, and not
+in an issue or a PR.
