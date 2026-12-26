@@ -8,7 +8,8 @@
  * - `test/formatter.test.zsh` guards formatter upgrades, which have corrupted
  *   zsh before.
  *
- * - These PRs carry no changeset, as AGENTS.md says.
+ * - These PRs carry no changeset, as AGENTS.md says, and `ci.yml`'s changeset
+ *   check skips them by their `renovate/` branch.
  */
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
@@ -19,7 +20,9 @@
   commitMessageExtra: "from {{{currentVersion}}} to {{{newVersion}}}",
   commitMessageTopic: "{{{depName}}}",
 
-  extends: ["config:recommended"],
+  // jj-kit's preset is the only thing that updates the pins of its actions,
+  // whose tags the built-in manager can't read.
+  extends: ["config:recommended", "github>jjloneman/jj-kit//renovate/actions"],
 
   // `renovate-version` in `renovate.yml` is a plain input no manager reads.
   customManagers: [
@@ -45,9 +48,23 @@
   labels: ["📦 dependencies"],
 
   // The 7-day moratorium, matching `minimumReleaseAge` in `pnpm-workspace.yaml`.
+  // The package rules' one exception is the owner's own packages.
   minimumReleaseAge: "7 days",
 
   packageRules: [
+    // `config:recommended` calls a bump to `dependencies` a `fix`, but these
+    // are the release job's tools, and AGENTS.md makes every bump a `chore`.
+    {
+      matchPackageNames: ["*"],
+      semanticCommitType: "chore",
+    },
+
+    // The release job's tools, which aren't dev dependencies.
+    {
+      matchDepTypes: ["dependencies"],
+      semanticCommitScope: "deps",
+    },
+
     {
       addLabels: ["🤖 ci"],
       matchManagers: ["github-actions"],
@@ -78,6 +95,33 @@
     {
       enabled: false,
       matchUpdateTypes: ["digest"],
+    },
+
+    // The kit's pins come from its preset's own manager, so the `github-actions`
+    // rule above misses them.
+    {
+      addLabels: ["🤖 ci"],
+      matchPackageNames: ["jjloneman/jj-kit"],
+    },
+
+    /*
+     * jj-kit is the owner's, so its packages and actions skip the moratorium.
+     *
+     * - These two rules come last, since a later rule that sets the same option
+     *   wins.
+     *
+     * - The slug keeps them out of the root group's branch, which would mix
+     *   them with updates that wait 7 days.
+     */
+    {
+      matchPackageNames: ["@jjloneman/jj-kit-*", "jjloneman/jj-kit"],
+      minimumReleaseAge: "0 days",
+    },
+    {
+      groupName: "jj-kit",
+      groupSlug: "jj-kit",
+      matchPackageNames: ["@jjloneman/jj-kit-*", "jjloneman/jj-kit"],
+      matchUpdateTypes: ["minor", "patch"],
     },
   ],
 
