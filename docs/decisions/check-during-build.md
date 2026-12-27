@@ -12,8 +12,9 @@ tags:
   - flock
   - lock
   - race-condition
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:17Z" }
+verified: { by: "human:jjloneman", at: "2026-12-27T18:23:55Z" }
 sources:
   - id: sudoers-manual
     resource: man:sudoers
