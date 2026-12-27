@@ -97,6 +97,17 @@ the imported code, as of 2026-11-06.
 - **A forced kill can skip rollback.** `SIGKILL` during the proof leaves the new
   module live and unproven. A leftover marker then raises an alert, and the next
   install restores the proven module first.
+- **Other accounts on the Mac may be able to read the ntfy topic,** as of
+  2026-12-27. The tool doesn't check its file's mode, and `ps` shows the topic
+  while an alert is being sent. Whoever has it can read the alerts or send fake
+  ones. See
+  [who can read the tool's files and topic](docs/decisions/private-files.md) for
+  the planned fix.
+- **A loose umask opens the state folder,** as of 2026-12-27. Under a umask of
+  002 the tool creates it with mode 775, so another account could write there
+  and run a command as you. Close it with
+  `chmod 700 ~/.local/state/pam-duo-macos-updater` and
+  `chmod go-w ~/.local ~/.local/state`. The same record has the planned fix.
 - **Unexpected pushes:** anything running as you can start `sudo`, which sends a
   push. Deny a push you didn't start, or didn't expect at that moment, whatever
   it shows: on macOS the command in it can be blank or false, as of 2026-12-25

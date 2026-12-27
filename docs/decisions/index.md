@@ -31,6 +31,9 @@ description:
   unlocks sudo for any command in that terminal, so the docs promise only what
   the root-owned helper guarantees, and narrowing the approval is left to
   issue 30.
+- [Who can read the tool's files and topic](private-files.md) - New state and
+  log folders will be private, a topic file others can open will bring a
+  warning, and curl will read the topic itself, so it stays out of ps.
 - [Why Duo](why-duo.md) - It uses Duo because its phone push approves sudo from
   anywhere for free, while other authenticators need a typed code, a work
   account, or someone at the Mac.
