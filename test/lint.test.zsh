@@ -6,195 +6,99 @@ unset CDPATH
 path=(/usr/bin /bin /usr/sbin /sbin)
 hash -r
 
-# Proves each lint rule catches its bad form and passes its good one.
+# Proves this repo's own lint rules and its linter config work.
+#
+# - The linter and its general rules are tested in their package.
 
 typeset -gr REPO_ROOT="${0:A:h:h}"
 
-# Order: this reads REPO_ROOT, so it has to follow it.
-typeset -gr FIXTURE_DIR="${REPO_ROOT}/test/fixtures"
-typeset -gr LINT_COMMAND="${REPO_ROOT}/scripts/lint.zsh"
+# Order: these read REPO_ROOT, so they have to follow it.
+typeset -gr FIXTURE_DIR="${REPO_ROOT}/test/fixtures/lint"
+typeset -gr LINT_COMMAND="${REPO_ROOT}/node_modules/.bin/jj-kit-zsh-lint"
+
+# The checkout itself, as coverage runs this from a traced copy with no .git.
+typeset -gr SOURCE_ROOT="${COVERAGE_REPO_ROOT:-${REPO_ROOT}}"
 
 source "${0:A:h}/helpers.zsh"
 source "${0:A:h}/lint_helpers.zsh"
 
-# Tests the exit codes the hooks and CI rely on.
-test_exit_codes() {
-  describe "lint.zsh, exit codes"
-  test_case "exits 1 on findings"
+# Tests that unconverted code is let off style rules, and nothing more.
+#
+# - The files root runs are widened to both, or helper_sources_nothing would
+#   have nothing to say about either.
+test_exemptions() {
+  local exempt_file
+  local long_comment="${(r:90::x:):-# }"
 
-  # When - linting a tree with an echo in it
-  run_lint --root "${FIXTURE_DIR}/lint/no_echo/bad"
+  describe "zsh-lint.config.zsh, exemptions"
 
-  # Then - the status is 1
-  expect_equal "status" "1" "${LINT_STATUS}"
+  # Setup - bad files at both exempt paths, checked with this repo's config
+  make_probe_root
+  mkdir -- "${PROBE_ROOT}/bin" "${PROBE_ROOT}/test"
+  cp -- "${REPO_ROOT}/zsh-lint.config.zsh" "${PROBE_ROOT}"
+  print -r -- "ROOT_RUN_FILES=(bin/* test/*)" \
+    >> "${PROBE_ROOT}/zsh-lint.config.zsh"
 
-  test_case "exits 2 on a missing root"
+  for exempt_file in bin/pam-duo-macos-updater \
+    test/pam-duo-macos-updater.test.zsh; do
+    print -rl -- "${long_comment}" "source ./other" "echo hello" "if true" \
+      > "${PROBE_ROOT}/${exempt_file}"
+  done
 
-  # When - linting a folder that doesn't exist
-  run_lint --root /nonexistent-lint-root
+  run_lint --no-git --root "${PROBE_ROOT}"
 
-  # Then - the status is 2
-  expect_equal "status" "2" "${LINT_STATUS}"
+  for exempt_file in bin/pam-duo-macos-updater \
+    test/pam-duo-macos-updater.test.zsh; do
+    test_case "still checks ${exempt_file} for what matters"
 
-  test_case "exits 2 on --root with no directory"
-
-  # When - passing --root alone
-  run_lint --root
-
-  # Then - the status is 2
-  expect_equal "status" "2" "${LINT_STATUS}"
-
-  return 0
-}
-
-# Tests that lint exits 2 on an empty root.
-test_exit_codes_on_an_empty_root() {
-  describe "lint.zsh, exit codes"
-  test_case "exits 2 on an empty root"
-
-  # Given - an empty folder
-  if ! make_probe_root; then
-    return 0
-  fi
-
-  # When - linting it
-  run_lint --root "${PROBE_ROOT}"
-
-  # Then - the status is 2
-  expect_equal "status" "2" "${LINT_STATUS}"
-
-  # Cleanup
-  rm -rf -- "${PROBE_ROOT:?}"
+    # When/Then - only the rules it isn't exempt from report it
+    expect_equal "rules" "comment_width helper_sources_nothing zsh_syntax" \
+      "$(list_reported_rules "${exempt_file}")"
+  done
 
   return 0
 }
 
-# Tests that lint exits 2 on an unreadable file.
-test_exit_codes_on_an_unreadable_file() {
-  describe "lint.zsh, exit codes"
-  test_case "exits 2 on an unreadable file"
+# Tests that the linter and the formatter agree on which files are zsh.
+#
+# - A file only the formatter knows would never be linted, and one only the
+#   linter knows would be formatted as bash.
+test_formatter_agrees() {
+  local formatted_files linted_files
+  local -i list_status
 
-  # Given - a folder holding a file nobody can read
-  if ! make_probe_root; then
-    return 0
-  fi
+  describe "zsh-lint.config.zsh and prettier.config.ts"
+  test_case "name the same files as zsh"
 
-  mkdir -p -- "${PROBE_ROOT}/bin"
-  print -r -- "print -r -- ok" > "${PROBE_ROOT}/bin/tool"
-  chmod 000 "${PROBE_ROOT}/bin/tool"
+  # When - listing the files each one treats as zsh
+  linted_files="$("${LINT_COMMAND}" --root "${SOURCE_ROOT}" --list-files \
+    | LC_ALL=C sort)"
+  formatted_files="$(
+    if ! cd -- "${SOURCE_ROOT}"; then
+      exit 9
+    fi
 
-  # When - linting it
-  run_lint --root "${PROBE_ROOT}"
-
-  # Then - the status is 2
-  expect_equal "status" "2" "${LINT_STATUS}"
-
-  # Cleanup
-  chmod 644 "${PROBE_ROOT}/bin/tool"
-  rm -rf -- "${PROBE_ROOT:?}"
-
-  return 0
-}
-
-# Tests that a failed grep counts as an error, not as no findings.
-test_grep_failure() {
-  local error_count
-
-  describe "scan.zsh, report_pattern"
-  test_case "counts a failed grep as a tool error"
-
-  # When - reporting a pattern against a views folder that doesn't exist
-  error_count="$(
-    source "${REPO_ROOT}/scripts/lint/scan.zsh"
-    typeset -g VIEW_DIR=/nonexistent-lint-views
-    report_pattern probe code 'a' 'message' 2> /dev/null
-    print -r -- "${TOOL_ERROR_COUNT}"
+    git ls-files -z -co --exclude-standard \
+      | /usr/bin/env PATH="${CALLER_PATH:-${PATH}}" \
+        node "${REPO_ROOT}/test/list-zsh-files.mjs" | LC_ALL=C sort
   )"
+  list_status="$?"
 
-  # Then - one tool error was counted
-  expect_equal "tool errors" "1" "${error_count}"
-
-  return 0
-}
-
-# Tests that the legacy list exempts style, but not syntax.
-test_legacy_list() {
-  describe "lint.zsh, with a legacy list"
-  test_case "skips style rules for a listed file"
-
-  # When - linting a listed file with style problems
-  run_lint --root "${FIXTURE_DIR}/legacy/exempt"
-
-  # Then - lint says nothing
-  expect_equal "output" "" "${LINT_OUTPUT}"
-
-  test_case "still runs zsh -n on a listed file"
-
-  # When - linting a listed file with a syntax error
-  run_lint --root "${FIXTURE_DIR}/legacy/syntax"
-
-  # Then - lint reports the syntax error
-  expect_contains "output" ": zsh_syntax: " "${LINT_OUTPUT}"
-
-  test_case "still refuses a listed helper that sources"
-
-  # When - linting a listed helper that sources a file
-  run_lint --root "${FIXTURE_DIR}/legacy/helper"
-
-  # Then - lint reports it
-  expect_contains "output" ": helper_sources_nothing: " "${LINT_OUTPUT}"
-
-  test_case "still checks a listed file's comment width"
-
-  # When - linting a listed file with a comment over 80 columns
-  run_lint --root "${FIXTURE_DIR}/legacy/comment-width"
-
-  # Then - lint reports both comments, and not the plain code
-  expect_contains "comment" "bin/old:2: line_width: " "${LINT_OUTPUT}"
-  expect_contains "trailing comment" "bin/old:4: line_width: " \
-    "${LINT_OUTPUT}"
-  expect_missing "code" "bin/old:3:" "${LINT_OUTPUT}"
-  expect_missing "long code, short comment" "bin/old:5:" "${LINT_OUTPUT}"
-
-  return 0
-}
-
-# Tests that lint refuses to run with a rule file missing.
-test_missing_rule_file() {
-  local lint_status
-
-  describe "lint.zsh, with a rule file missing"
-  test_case "exits 2"
-
-  # Given - a copy of scripts/ without rules_banned.zsh
-  if ! make_probe_root; then
-    return 0
-  fi
-
-  cp -R -- "${REPO_ROOT}/scripts" "${PROBE_ROOT}/scripts"
-  rm -f -- "${PROBE_ROOT}/scripts/lint/rules_banned.zsh"
-
-  # When - linting a tree with the copy
-  "${PROBE_ROOT}/scripts/lint.zsh" --root "${FIXTURE_DIR}/lint/no_echo/bad" \
-    > /dev/null 2>&1
-  lint_status="$?"
-
-  # Then - the status is 2
-  expect_equal "status" "2" "${lint_status}"
-
-  # Cleanup
-  rm -rf -- "${PROBE_ROOT:?}"
+  # Then - the lists are the same, and not empty
+  expect_equal "status" "0" "${list_status}"
+  expect_contains "a known file" "scripts/test.zsh" "${linted_files}"
+  expect_equal "files" "${linted_files}" "${formatted_files}"
 
   return 0
 }
 
 # Tests that the repo passes its own lint with no warnings.
 test_repo_passes() {
-  describe "lint.zsh, on this repo"
+  describe "zsh-lint.config.zsh, on this repo"
   test_case "finds nothing and exits 0"
 
   # When - linting the repo, or the untraced original under coverage
-  run_lint --root "${COVERAGE_REPO_ROOT:-${REPO_ROOT}}"
+  run_lint --root "${SOURCE_ROOT}"
 
   # Then - there is no output, and the status is 0
   expect_equal "output" "" "${LINT_OUTPUT}"
@@ -212,9 +116,9 @@ test_rule_fixture() {
   fi
 
   local -a bad_trees good_trees
-  local rule_root="${FIXTURE_DIR}/lint/${1}"
+  local rule_root="${FIXTURE_DIR}/${1}"
 
-  describe "lint.zsh, rule ${1}"
+  describe "scripts/lint, rule ${1}"
   test_case "has a bad tree and a good tree"
 
   # When - listing the rule's fixture trees
@@ -234,22 +138,25 @@ test_rule_fixture() {
   return 0
 }
 
-# Tests that the rules and fixtures match, so no rule goes untested.
+# Tests that this repo's rules and fixtures match, so no rule goes untested.
 test_rules_have_fixtures() {
   local -a fixture_names rule_names
 
-  describe "lint.zsh, rule list"
+  describe "scripts/lint, rule list"
   test_case "has a fixture for every rule, and a rule for every fixture"
 
-  # When - listing the rules and the fixture folders
-  rule_names=("${(@f)$("${LINT_COMMAND}" --list-rules)}")
-  fixture_names=("${FIXTURE_DIR}"/lint/*(/N:t))
+  # When - listing the rules marked as this repo's, and the fixture folders
+  run_lint --root "${REPO_ROOT}" --list-rules
+  rule_names=("${(@M)${(@f)LINT_OUTPUT}:#* \(local\)}")
+  rule_names=("${(@)rule_names% \(local\)}")
+  fixture_names=("${FIXTURE_DIR}"/*(/N:t))
 
   # Sort first, because (o) and (j) together in quotes join without sorting.
   rule_names=("${(@o)rule_names}")
   fixture_names=("${(@o)fixture_names}")
 
-  # Then - the two lists are the same
+  # Then - the two lists are the same, and not empty
+  expect_contains "a known rule" "test_shape" "${(j: :)rule_names}"
   expect_equal "names" "${(j: :)rule_names}" "${(j: :)fixture_names}"
 
   return 0
@@ -261,21 +168,23 @@ main() {
 
   test_rules_have_fixtures
 
-  for fixture_path in "${FIXTURE_DIR}"/lint/*(/N); do
+  for fixture_path in "${FIXTURE_DIR}"/*(/N); do
     test_rule_fixture "${fixture_path:t}"
   done
 
-  test_exit_codes
-  test_exit_codes_on_an_empty_root
-  test_exit_codes_on_an_unreadable_file
-  test_grep_failure
-  test_legacy_list
-  test_missing_rule_file
+  test_exemptions
+  test_formatter_agrees
   test_repo_passes
   finish_checks "lint"
 
   return "$?"
 }
 
+# Removes the scratch folder however the run ends. zsh skips EXIT on a signal
+# unless the signal's own trap exits.
+trap remove_probe_root EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 main "$@"
 exit "$?"

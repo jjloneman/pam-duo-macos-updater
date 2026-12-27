@@ -22,7 +22,8 @@ pnpm install
 ```
 
 This also turns on the git hooks in `.githooks/`, by setting this clone's
-`core.hooksPath`, but only if it has none of its own.
+`core.hooksPath`, but only if it has none of its own. They run the zsh linter
+this installs, so run it again when a hook asks.
 
 - **Your global hooks stop running here,** because a repo's `core.hooksPath`
   overrides a global one. If you rely on one, such as a secret scanner, don't
@@ -55,8 +56,10 @@ evidence in the [zsh scripting rules](docs/references/zsh-scripting-rules.md).
 Three things that may surprise you:
 
 - **The argument count is `${#}`.** The formatter corrupts the short form.
-- **A new lint rule needs a fixture,** a bad tree and a good one under
-  `test/fixtures/lint/`.
+- **Most lint rules live in another repo,** in
+  [jj-kit's zsh linter](https://github.com/jjloneman/jj-kit/tree/main/packages/zsh-lint#readme).
+  A rule only this repo needs goes in `scripts/lint/`, with a bad tree and a
+  good one under `test/fixtures/lint/`.
 - **Tests read like vitest's:** `describe` and `test_case`, with `# Given -`,
   `# When -` and `# Then -` comments. See [AGENTS.md](AGENTS.md#-tests).
 

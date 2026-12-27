@@ -84,11 +84,14 @@ list_process_tree() {
 # - multios sends stderr both to the warnings file and to stdout, the file's
 #   one log. The copy runs through a pipe, so stdout and stderr lines can land
 #   slightly out of order.
+#
+# - The warnings file goes in the log folder, which the runner removes, as a
+#   stopped test file never reaches its own `rm`.
 run_test_file() {
   local warnings_file warnings_text
   local -i test_status
 
-  if ! warnings_file="$(mktemp "${${TMPDIR:-/tmp}%/}/warnings.XXXXXX")"; then
+  if ! warnings_file="$(mktemp "${TEST_LOG_DIR}/warnings.XXXXXX")"; then
     print -r -- "could not make a temporary file" >&2
 
     return 1
@@ -131,6 +134,7 @@ start_test_files() {
       trap - INT QUIT
       run_test_file "${test_file}"
     } > "${log_dir}/${index}.log" 2>&1 &
+
     typeset -ga TEST_PIDS=("${TEST_PIDS[@]}" "$!")
   done
 
@@ -188,6 +192,7 @@ main() {
 
 # Removes the output folder however the run ends.
 trap 'if [[ -n ${TEST_LOG_DIR} ]]; then rm -rf -- "${TEST_LOG_DIR:?}"; fi' EXIT
+trap 'stop_test_files; exit 129' HUP
 trap 'stop_test_files; exit 130' INT
 trap 'stop_test_files; exit 143' TERM
 

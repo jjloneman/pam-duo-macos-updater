@@ -1,3 +1,0 @@
-local multi="$(
-  false
-)"

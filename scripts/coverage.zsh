@@ -28,7 +28,7 @@ hash -r
 # Inside a function, $0 is the function's name, so capture this here.
 typeset -gr COVERAGE_LIB="${0:A:h}/coverage/lines.zsh"
 typeset -gr COVERAGE_TARGETS_LIB="${0:A:h}/coverage/targets.zsh"
-typeset -gr LINT_DIR="${0:A:h}/lint"
+typeset -gr NODE_BIN_DIR="${0:A:h:h}/node_modules/.bin"
 typeset -gr TEST_RUNNER="${0:A:h}/test.zsh"
 
 # Lets lint's test of the repo check this tree rather than the traced copy,
@@ -257,6 +257,14 @@ typeset -g SCRATCH_DIR=""
 # The folder lint's scanner writes its views to, under the scratch folder.
 typeset -g VIEW_DIR=""
 
+# The linter package's folder, which holds the scanner coverage shares with it.
+typeset -g LINT_DIR=""
+
+if ! LINT_DIR="$("${NODE_BIN_DIR}/jj-kit-zsh-lint" --lib-dir)"; then
+  print -r -- "coverage needs jj-kit-zsh-lint, so run pnpm install" >&2
+  exit 1
+fi
+
 # A sourced file can stop partway and still return, so check each loaded.
 #
 # - Order: the coverage functions use lint's scanner, so it loads first.
@@ -275,8 +283,12 @@ if ! source "${COVERAGE_TARGETS_LIB}"; then
   exit 1
 fi
 
-# Removes the scratch copy however the run ends.
+# Removes the scratch copy however the run ends. zsh skips EXIT on a signal
+# unless the signal's own trap exits.
 trap 'if [[ -n ${SCRATCH_DIR} ]]; then rm -rf -- "${SCRATCH_DIR:?}"; fi' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 main "$@"
 exit "$?"

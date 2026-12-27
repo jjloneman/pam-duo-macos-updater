@@ -1,1 +1,0 @@
-yes |& grep -q y

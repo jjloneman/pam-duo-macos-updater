@@ -1,1 +1,0 @@
-read -r tmp

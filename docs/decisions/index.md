@@ -17,10 +17,10 @@ description:
 - [What auto and status return for standing problems](standing-problems.md) -
   Both commands will print every problem that needs a person and return 1, using
   one list, while a release that is ready or held never counts.
-- [What comes from jj-kit and okf-tools](repo-tooling.md) - The formatter
-  config, setup action, release steps and PR checks come from jj-kit, and record
-  checks and sign-off from okf-tools, both the owner's, while the zsh lint and
-  git hooks stay local.
+- [What comes from jj-kit and okf-tools](repo-tooling.md) - The zsh linter,
+  formatter config, setup action, release steps and PR checks come from jj-kit,
+  and record checks and sign-off from okf-tools, both the owner's, while the git
+  hooks stay local.
 - [What confirms OpenSSL's download](openssl-checksum.md) - An OpenSSL download
   will be built only when GitHub has locked its release or Homebrew's checksum
   matches, unless a person types a checksum for that build.
@@ -31,6 +31,9 @@ description:
   unlocks sudo for any command in that terminal, so the docs promise only what
   the root-owned helper guarantees, and narrowing the approval is left to
   issue 30.
+- [Where the zsh linter lives](shared-zsh-lint.md) - The zsh linter that began
+  here is now the owner's jj-kit-zsh-lint package. This repo keeps a config,
+  three rules of its own and git hooks that run the installed package.
 - [Who can read the tool's files and topic](private-files.md) - New state and
   log folders will be private, a topic file others can open will bring a
   warning, and curl will read the topic itself, so it stays out of ps.

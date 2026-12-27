@@ -15,7 +15,8 @@ hash -r
 #   reproduced before it was fixed.
 #
 # - Each also says how it's verified: "tested" means test/pre-commit.test.zsh
-#   covers it, and "probed" means only a one-off check showed it working.
+#   or test/hook-lint.test.zsh covers it, and "probed" means only a one-off
+#   check showed it working.
 #
 # - `pnpm install` turns these hooks on only if this clone has no
 #   `core.hooksPath` of its own, so a contributor's hooks folder survives.
@@ -25,6 +26,9 @@ hash -r
 # - Without this, a staged `[a].md` also matched `a.md` in `git diff` and
 #   `git add`, so a.md's unstaged, unfinished work was staged into the commit.
 typeset -gx GIT_LITERAL_PATHSPECS=1
+
+# Inside a function, $0 is the function's name, so capture this here.
+typeset -gr HOOK_LIB_DIR="${0:A:h:h}/scripts/hooks"
 
 typeset -g EXPORT_ROOT
 
@@ -117,8 +121,8 @@ is_partial_commit() {
 # - Linting the working tree let an unstaged edit elsewhere block an unrelated
 #   commit, and an unstaged fix hide a problem in the staged content. Tested.
 #
-# - It refuses with a clear message when lint itself isn't staged, rather than
-#   failing with zsh's bare "can't open input file". Tested.
+# - It refuses, saying what to do, when the linter's config isn't staged, or the
+#   linter is missing or isn't the version package.json pins. Tested.
 #
 # - `--ignore-skip-worktree-bits` keeps files a sparse checkout hides, which
 #   would otherwise be left out of what lint checks. Probed.
@@ -133,13 +137,11 @@ lint_index() {
     return 1
   fi
 
-  if [[ ! -f ${index_copy}/scripts/lint.zsh ]]; then
-    print -r -- "the index has no scripts/lint.zsh, so stage it too" >&2
-
+  if ! can_lint_export "${index_copy}"; then
     return 1
   fi
 
-  /bin/zsh -f "${index_copy}/scripts/lint.zsh"
+  run_package_lint "${index_copy}"
 
   return "$?"
 }
@@ -178,44 +180,6 @@ prepare_staged_files() {
   format_and_restage
 
   return "$?"
-}
-
-# Prints the staged regular files, NUL-separated, by their new mode. Tested.
-#
-# - A symlink passed to `prettier --write` by name made it exit 2, so every
-#   commit adding one was refused, and a submodule's folder would have been
-#   walked and its files rewritten. Only modes 100644 and 100755 are kept.
-#
-# - `--raw -z` gives `:old new old-sha new-sha status`, then one path, or two
-#   for a rename or copy, of which the second is the new one.
-read_staged_regular_files() {
-  local -a raw_fields
-  local raw_output new_mode
-  local -i index=1
-
-  if ! raw_output="$(git diff --cached --raw -z --diff-filter=ACMR)"; then
-    return 1
-  fi
-
-  raw_fields=(${(0)raw_output})
-
-  while ((index <= ${#raw_fields})); do
-    new_mode="${${(z)raw_fields[index]}[2]}"
-
-    if [[ ${${(z)raw_fields[index]}[5]} == [RC]* ]]; then
-      index=$((index + 1))
-    fi
-
-    index=$((index + 1))
-
-    if [[ ${new_mode} == 100(644|755) ]]; then
-      print -rN -- "${raw_fields[index]}"
-    fi
-
-    index=$((index + 1))
-  done
-
-  return 0
 }
 
 # Removes the exported index.
@@ -282,6 +246,17 @@ main() {
 
   return "$?"
 }
+
+# A sourced file can be missing or stop partway and the hook would carry on, so
+# check that the last function of each one loaded. Tested.
+source "${HOOK_LIB_DIR}/package_lint.zsh"
+source "${HOOK_LIB_DIR}/staged_files.zsh"
+
+if [[ -z ${functions[run_package_lint]:-} ||
+  -z ${functions[read_staged_regular_files]:-} ]]; then
+  print -r -- "could not load all of ${HOOK_LIB_DIR}" >&2
+  exit 1
+fi
 
 # A named template, because macOS `mktemp -d` ignores TMPDIR without one.
 if ! EXPORT_ROOT="$(mktemp -d "${${TMPDIR:-/tmp}%/}/pre-commit.XXXXXX")"; then

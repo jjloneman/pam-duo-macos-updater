@@ -194,6 +194,9 @@ importers:
       '@jjloneman/jj-kit-readme-badges':
         specifier: 0.3.0
         version: 0.3.0
+      '@jjloneman/jj-kit-zsh-lint':
+        specifier: 0.1.0
+        version: 0.1.0
       '@jjloneman/okf-tools':
         specifier: 0.9.1
         version: 0.9.1
@@ -292,6 +295,10 @@ packages:
   '@jjloneman/jj-kit-readme-badges@0.3.0':
     resolution: {integrity: sha512-eFKoncj0LWcUVXi1hSY+lhETo04wB1ox7aolFy62AhwgK3+bwv3B+VB5+AsoGVIcsXgMt4Wo7SqnNFja29m2LA==}
     engines: {node: '>=26'}
+    hasBin: true
+
+  '@jjloneman/jj-kit-zsh-lint@0.1.0':
+    resolution: {integrity: sha512-QDHqTlzykrKqCvTGpYSkJ/0KBo6Kf5ogKz8bLRImEINkzusRtYJ/qZKXibUDHoBWG9GZYNbVETK1DZ8G8lSlTw==}
     hasBin: true
 
   '@jjloneman/okf-tools@0.9.1':
@@ -624,6 +631,8 @@ snapshots:
   '@jjloneman/jj-kit-readme-badges@0.3.0':
     dependencies:
       jsonc-parser: 3.3.1
+
+  '@jjloneman/jj-kit-zsh-lint@0.1.0': {}
 
   '@jjloneman/okf-tools@0.9.1':
     dependencies:

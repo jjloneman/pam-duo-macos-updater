@@ -13,8 +13,8 @@ tags:
   - review
   - testing
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-11T06:48:05Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
 verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
 ---
 
@@ -33,6 +33,10 @@ similar tooling.
 - **Everything else that went wrong is listed here,** with what prevents it now.
 - **After each fix, a lint rule or an `AGENTS.md` line is considered,** as
   [AGENTS.md](../../AGENTS.md#-documenting-fixes) requires.
+
+The rows below that name `scripts/lint.zsh`, its scanner, its general rules or
+the legacy list are history. That code and its tests moved to the owner's shared
+linter, as [Where the zsh linter lives](shared-zsh-lint.md) says.
 
 ## Silent passes
 
@@ -130,6 +134,21 @@ failed although `pnpm check` passed.
 - **No lint rule added:** it was the test's choice of folder, not a pattern in
   the code.
 
+## Found in issue 68
+
+Planning the switch to the shared linter found these.
+
+| What failed                                                                                                                                                                            | What prevents it now                                         | Verified by                                                                                            |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| `scripts/coverage.zsh` and four test files trapped only `EXIT`, and `scripts/test.zsh` and `test/lint.test.zsh` had no `HUP`, so a closed terminal could leave their temporary folders | Each traps `HUP`, `INT` and `TERM` too, and exits            | `test/runner.test.zsh` for the runner, and a probe that signals each of the others (tested 2026-12-27) |
+| A stopped test run left a `warnings.XXXXXX` file, as each test file's job is killed before its own `rm`                                                                                | The file is made in the log folder, which the runner removes | `test/runner.test.zsh`                                                                                 |
+
+- **A lint rule for the traps is planned** in the shared linter, in
+  [jj-kit#294].
+- **The imported harness still traps only `EXIT`,** so a stopped run leaves its
+  sandbox folder (tested 2026-12-27). It keeps its old style until issue 4
+  splits it.
+
 ## Why
 
 - **Lint and tests are what the rest of this project trusts,** so a false pass
@@ -147,5 +166,7 @@ failed although `pnpm check` passed.
 
 ## Not verified
 
-- The issue 1 rows were found before the tool was imported. Only the issue 2 and
-  issue 15 rows have run against it.
+- The issue 1 rows were found before the tool was imported. The rows from issue
+  2 on have run against it.
+
+[jj-kit#294]: https://github.com/jjloneman/jj-kit/issues/294

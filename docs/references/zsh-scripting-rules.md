@@ -12,8 +12,8 @@ tags:
   - shell
   - shellcheck
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-07T03:20:57Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
 verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
 sources:
   - id: chazelas-arith
@@ -63,7 +63,7 @@ sources:
 # Zsh scripting rules
 
 The rules this repo's zsh follows, and what each one rests on. Read this before
-changing `AGENTS.md`'s conventions or `scripts/lint.zsh`.
+changing `AGENTS.md`'s conventions, `zsh-lint.config.zsh` or `scripts/lint/`.
 
 ## How to read the evidence
 
@@ -98,7 +98,8 @@ As of 2026-11-06. None of the third-party tools below were run for this record.
 - **What this repo runs:**
   1. `zsh -d -f -n +o shortloops` on every file.
   2. The formatter.
-  3. `scripts/lint.zsh`, for the rules below.
+  3. The owner's `@jjloneman/jj-kit-zsh-lint`, for the rules below. It began as
+     this repo's own script, as [Where the zsh linter lives] says.
   4. Tests under `warn_create_global` and `warn_nested_var`, which only warn on
      lines that run (Inference).
 
@@ -347,8 +348,9 @@ is the closest published style, and it's for Bash [google-shell].
 
 ## Lint rules
 
-`scripts/lint.zsh` enforces these. Each links to its evidence above, or says
-what it rests on.
+`pnpm lint` enforces these: the last two through this repo's own rules in
+`scripts/lint/`, and the rest through the package. Each links to its evidence
+above, or says what it rests on.
 
 - **Shebangs:** `#!/bin/zsh -f` on executable scripts, and no shebang or execute
   bit in `lib/` ([Entry points](#entry-points)).
@@ -391,10 +393,10 @@ what it rests on.
   ([Code shape](#code-shape)).
 - **OKF frontmatter is present, and every record is listed in its `index.md`**
   (Inference, keeps the bundles usable).
-- **Temporary exemption:** files in `scripts/lint-legacy.txt` skip the style
-  rules until issues 3 and 4 convert them, and an entry naming a missing file
-  fails lint. The list and its code are deleted at the end of issue 4
-  (Inference).
+
+Two imported files are exempt from the style rules in `zsh-lint.config.zsh`,
+until issues 3 and 4 convert them. An exemption for a missing file fails lint
+(Inference).
 
 Left to review, because a script can't judge them (Inference):
 
@@ -445,3 +447,5 @@ These come from the project's plan, not a test (Inference, 2026-11-06).
   `.zshenv` as root without `-f`, is unconfirmed.
 - **Other versions:** nothing was run on zsh 5.10, other macOS versions, or
   Intel Macs.
+
+[Where the zsh linter lives]: ../decisions/shared-zsh-lint.md
