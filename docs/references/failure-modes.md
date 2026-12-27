@@ -13,10 +13,11 @@ tags:
   - root
   - signals
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:35:17Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:17Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T18:23:55Z" }
 ---
 
 # Failure modes
@@ -55,3 +56,17 @@ refuses, unless its row below says otherwise. Every failure after it restores.
 | Waiting for proof          | No approval within 180 seconds                                                                   | Restores the last proven module                                                                                                                                                                               |                              `3` |
 | Restore                    | `cp -p` or `mv` fails                                                                            | Prints `RESTORE FAILED` and keeps the swapped marker, so the daily check alerts                                                                                                                               |                              `5` |
 | Writing the run ID         | Fails after the swap                                                                             | Ignores signals, prints why and restores the last proven module, as the proof could never start. The script reports this exit as no Duo approval arriving, so the reason is only in the helper\'s output      | `3`, or `5` if the restore fails |
+
+## The daily check
+
+`bin/pam-duo-macos-updater check` takes no lock, so it can overlap an update or
+another check. These rows cover only that, and were Tested on 2026-12-27, with
+stand-ins for the release lookup, the alert's send and the update. Issue 5 will
+make the check wait; see
+[Why the daily check waits for an update](../decisions/check-during-build.md).
+
+| Step                      | Failure                                                    | What happens                                                                                                                         | Exit |
+| :------------------------ | :--------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | ---: |
+| Alerting                  | Another check is running                                   | Both send the same alert                                                                                                             |  `0` |
+| Install-interrupted alert | An install is waiting for its proof                        | Alerts that an install didn't finish, though it may be healthy, and `status` shows that alert as standing until the next daily check |  `0` |
+| Update-ready alert        | An update ends after the check read the installed versions | Alerts that the update just installed is ready, and `status` shows that alert as standing until the next daily check                 |  `0` |
