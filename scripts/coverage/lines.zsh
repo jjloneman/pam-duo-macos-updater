@@ -1,7 +1,7 @@
 # Reads which lines of a file can run, which ran, and reports the difference.
 #
-# - Sourced by `scripts/coverage.zsh`, after `scripts/lint/scan.zsh`, whose
-#   collect_statements and trim_line it uses. The entry point declares the
+# - Sourced by `scripts/coverage.zsh`, after the linter package's `scan.zsh`,
+#   whose collect_statements and trim_line it uses. The entry point declares the
 #   tables these functions fill.
 
 # Counts one file's lines into the FILE_ globals, leaving real-only ones out.

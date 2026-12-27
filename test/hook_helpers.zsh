@@ -2,6 +2,13 @@
 #
 # - Every helper stops the run rather than act outside SCRATCH_ROOT, as a
 #   failed step could otherwise leave a test working in the real repo.
+#
+# - The test file sets REPO_ROOT before it sources this.
+
+# The checkout whose hooks run, which a test can point at a scratch copy.
+typeset -g HOOK_HOME="${REPO_ROOT}"
+
+typeset -gr LINT_PACKAGE="@jjloneman/jj-kit-zsh-lint"
 
 # Stops the run, because a scratch step failed.
 abort_setup() {
@@ -66,36 +73,72 @@ new_plain_repo() {
   return 0
 }
 
-# Makes a repo with this repo's lint committed, and enters it.
+# Makes a repo that uses the linter package, committed, and enters it.
 #
-# - Only lint is copied. All of scripts/ brought the legacy list, which names
-#   files a scratch repo doesn't have, so lint failed every commit.
+# - Its config is its own, as this repo's names files a scratch repo doesn't
+#   have. Every script counts as sourced, so one needs no shebang or header.
+#
+# - The version it pins is read from the installed package, so a version bump
+#   can't break these tests.
 new_scratch_repo() {
+  local installed_version
+
   new_plain_repo
 
   if ! mkdir -- scripts; then
     abort_setup "could not make scripts"
   fi
 
-  if ! cp -R -- "${REPO_ROOT}/scripts/lint" "${REPO_ROOT}/scripts/lint.zsh" \
-    scripts; then
-    abort_setup "could not copy lint"
+  if ! cp -R -- "${REPO_ROOT}/scripts/lint" scripts; then
+    abort_setup "could not copy the lint rules"
   fi
 
-  if ! git_setup add -- scripts; then
-    abort_setup "could not stage scripts"
+  if ! print -rl -- "SOURCED_FILES=(bin/* scripts/*)" \
+    "LOCAL_RULE_FILES=(scripts/lint/rules_{records,tests}.zsh)" \
+    > zsh-lint.config.zsh; then
+    abort_setup "could not write the lint config"
+  fi
+
+  if ! installed_version="$(plutil -extract version raw -o - -- \
+    "${REPO_ROOT}/node_modules/${LINT_PACKAGE}/package.json")"; then
+    abort_setup "could not read the installed linter's version"
+  fi
+
+  pin_linter "${installed_version}"
+
+  if ! git_setup add -- package.json scripts zsh-lint.config.zsh; then
+    abort_setup "could not stage the tooling"
   fi
 
   if ! git_setup commit --quiet --no-verify -m tooling; then
-    abort_setup "could not commit scripts"
+    abort_setup "could not commit the tooling"
   fi
 
   return 0
 }
 
-# Removes the scratch repos.
+# Writes a package.json that pins the version of the linter given.
+pin_linter() {
+  if ((${#} != 1)); then
+    abort_setup "pin_linter needs a version"
+  fi
+
+  if ! print -r -- "{\"devDependencies\":{\"${LINT_PACKAGE}\":\"${1}\"}}" \
+    > package.json; then
+    abort_setup "could not write package.json"
+  fi
+
+  return 0
+}
+
+# Removes the scratch repos, if there are any.
+#
+# - A test file sets the traps that call this before it runs start_scratch, so a
+#   signal while the rest of the setup runs doesn't leave the folder behind.
 remove_scratch() {
-  rm -rf -- "${SCRATCH_ROOT:?}"
+  if [[ -n ${SCRATCH_ROOT} ]]; then
+    rm -rf -- "${SCRATCH_ROOT:?}"
+  fi
 
   return 0
 }
@@ -107,7 +150,7 @@ run_pre_commit() {
   fi
 
   run_watching_warnings /usr/bin/env PATH="${SCRATCH_ROOT}/stub:${PATH}" \
-    "${REPO_ROOT}/.githooks/pre-commit"
+    "${HOOK_HOME}/.githooks/pre-commit"
 
   return "$?"
 }

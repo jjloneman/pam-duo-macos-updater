@@ -13,10 +13,11 @@ tags:
   - shell
   - zsh
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T08:08:38Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
 ---
 
 # Why zsh
@@ -29,7 +30,8 @@ and Swift with measurements. This isn't reopened in the current plan.
 - **Everything stays in zsh:** the main script, the root helper, the tests, lint
   and coverage.
 - **It's `/bin/zsh`:** root-owned and part of macOS, started with `-f`.
-- **Zsh's weak tooling is handled in the repo:** a custom lint script and strict
+- **Zsh's weak tooling is made up for:** the owner's
+  [shared zsh linter](shared-zsh-lint.md), which began in this repo, and strict
   rules, in [Zsh scripting rules](../references/zsh-scripting-rules.md).
 
 ## Why
@@ -76,10 +78,11 @@ record.
 ## Consequences
 
 - **No mature linter or formatter fully supports zsh.** ShellCheck rejects it,
-  the formatter has a known bug, and this repo's lint script fills the gap. See
-  the rules record.
-- **Tests stay zero-install:** a harness split up, using only `/bin/zsh`, and a
-  `DEBUG` trap tracer for coverage, which sees less than branch coverage.
+  the formatter has a known bug, and the owner's shared linter fills the gap.
+  See the rules record.
+- **Tests of the tool stay zero-install:** a harness split up, using only
+  `/bin/zsh`. Tests of the repo's tooling need `pnpm install`, and so does
+  coverage, a `DEBUG` trap tracer that sees less than branch coverage.
 - **`sudo`, `otool`, `make` and Duo stay external** in every language, so only a
   real run can prove them.
 - **A Node toolchain still exists for contributors,** only for repo tooling,

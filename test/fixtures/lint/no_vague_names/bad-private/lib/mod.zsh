@@ -1,1 +1,0 @@
-private res=3

@@ -72,7 +72,7 @@ run_pre_push() {
 
   shift 2
   print -rl -- "$@" | run_watching_warnings \
-    "${REPO_ROOT}/.githooks/pre-push" "${remote_name}" "${remote_url}" \
+    "${HOOK_HOME}/.githooks/pre-push" "${remote_name}" "${remote_url}" \
     > /dev/null
 
   return "$?"

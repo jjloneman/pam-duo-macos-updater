@@ -86,46 +86,73 @@ test_signals() {
   return 0
 }
 
-# Tests that a stopped run stops the test files it started.
+# Tests that a stopped run stops its test files and cleans up.
 #
-# - Signals are sent with TERM, as a background job in a script ignores INT,
-#   and the runner handles both alike.
+# - INT isn't sent, as a background job in a script ignores it, and the runner
+#   handles all three signals alike.
+test_stop() {
+  describe "scripts/test.zsh, when stopped"
+  test_stop_signal HUP 129
+  test_stop_signal TERM 143
+
+  return 0
+}
+
+# Tests one signal that stops the runner, and the status it exits with.
 #
 # - It waits for the slow file to start, which is after the runner's traps are
-#   set, so a slow machine can't send TERM too early.
-test_stop() {
-  local has_finished=no
-  local -i runner_pid runner_status waited=0
+#   set, so a slow machine can't send the signal too early.
+test_stop_signal() {
+  if ((${#} != 2)); then
+    print -r -- "test_stop_signal needs a signal and a status" >&2
 
-  describe "scripts/test.zsh, when stopped"
-  test_case "exits 143 on TERM, and stops its test files"
+    return 2
+  fi
+
+  local case_dir="${PROBE_ROOT}/stop-${1}"
+  local -a leftovers
+  local -i runner_pid runner_status
+
+  test_case "exits ${2} on ${1}, and stops its test files"
 
   # Given - a running test file that would write a marker after 3 seconds
-  print -r -- "print started > '${PROBE_ROOT}/started';" \
-    "sleep 3; print -r -- finished > '${PROBE_ROOT}/marker'" \
-    > "${PROBE_ROOT}/slow.test.zsh"
-  /bin/zsh -f "${TEST_RUNNER}" "${PROBE_ROOT}/slow.test.zsh" \
-    > /dev/null 2>&1 &
+  mkdir -p -- "${case_dir}/temp"
+  print -r -- "print started > '${case_dir}/started';" \
+    "sleep 3; print -r -- finished > '${case_dir}/marker'" \
+    > "${case_dir}/slow.test.zsh"
+  TMPDIR="${case_dir}/temp" /bin/zsh -f "${TEST_RUNNER}" \
+    "${case_dir}/slow.test.zsh" > /dev/null 2>&1 &
   runner_pid="$!"
+  wait_for_file "${case_dir}/started"
 
-  while [[ ! -e ${PROBE_ROOT}/started && ${waited} -lt 100 ]]; do
-    sleep 0.1
-    waited=$((waited + 1))
-  done
-
-  # When - sending the runner TERM, then waiting past the marker's time
-  kill -TERM "${runner_pid}"
+  # When - sending the runner the signal, then waiting past the marker's time
+  kill -s "${1}" "${runner_pid}"
   wait "${runner_pid}"
   runner_status="$?"
   sleep 4
+  leftovers=("${case_dir}/marker"(N) "${case_dir}/temp"/*(DN))
 
-  if [[ -e ${PROBE_ROOT}/marker ]]; then
-    has_finished=yes
+  # Then - its test file wrote no marker, and it left no temporary files
+  expect_equal "status" "${2}" "${runner_status}"
+  expect_equal "leftovers" "" "${leftovers[*]}"
+
+  return 0
+}
+
+# Waits up to 10 seconds for a file to appear.
+wait_for_file() {
+  if ((${#} != 1)); then
+    print -r -- "wait_for_file needs a path" >&2
+
+    return 2
   fi
 
-  # Then - the runner exits 143, and the test file never finished
-  expect_equal "status" "143" "${runner_status}"
-  expect_equal "test file finished" "no" "${has_finished}"
+  local -i waited=0
+
+  while [[ ! -e ${1} && ${waited} -lt 100 ]]; do
+    sleep 0.1
+    waited=$((waited + 1))
+  done
 
   return 0
 }
@@ -149,8 +176,12 @@ main() {
   return "$?"
 }
 
-# Removes the scratch folder however the run ends.
+# Removes the scratch folder however the run ends. zsh skips EXIT on a signal
+# unless the signal's own trap exits.
 trap 'if [[ -n ${PROBE_ROOT} ]]; then rm -rf -- "${PROBE_ROOT:?}"; fi' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 main "$@"
 exit "$?"

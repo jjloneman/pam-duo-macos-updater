@@ -15,13 +15,18 @@ hash -r
 #   reproduced before it was fixed.
 #
 # - Each also says how it's verified: "tested" means test/pre-push.test.zsh
-#   covers it, and "probed" means only a one-off check showed it working.
+#   or test/hook-lint.test.zsh covers it, and "probed" means only a one-off
+#   check showed it working.
 #
 # - Checking the working tree instead let a branch holding a `--no-verify`
 #   commit be pushed from a clean checkout, so pushed commits are exported.
 #   Tested.
 #
-# - Formatting and tests need node_modules at each commit, so CI runs them.
+# - Formatting and tests need each commit's own node_modules, so CI runs them.
+#   The linter needs only this checkout's, whichever version it holds.
+
+# Inside a function, $0 is the function's name, so capture this here.
+typeset -gr HOOK_LIB="${0:A:h:h}/scripts/hooks/package_lint.zsh"
 
 typeset -gr ZERO_SHA=0000000000000000000000000000000000000000
 typeset -g EXPORT_ROOT
@@ -48,8 +53,9 @@ export_commit() {
 
 # Exports one commit through a scratch index, lints it, then removes it.
 #
-# - Only a commit with no history of scripts/lint.zsh may skip lint. Checking
-#   the file alone let a commit that deletes it skip lint. Tested.
+# - Only a commit with no history of a linter may skip lint, whether the script
+#   this repo once had or the package's config. Checking for the file alone let
+#   a commit that deletes it skip lint. Tested.
 #
 # - A failed `git log`, as in an offline partial clone, refuses the commit
 #   rather than reading as "predates lint". Probed.
@@ -70,14 +76,15 @@ lint_commit() {
   local commit_copy="${EXPORT_ROOT}/${1}" lint_history
   local -i lint_status
 
-  if ! lint_history="$(git log -1 --format=%H "${1}" -- scripts/lint.zsh)"; then
+  if ! lint_history="$(git log -1 --format=%H "${1}" -- scripts/lint.zsh \
+    "${LINT_CONFIG_NAME}")"; then
     print -r -- "could not read the history of ${1}" >&2
 
     return 1
   fi
 
   if [[ -z ${lint_history} ]]; then
-    print -r -- "skipping ${1}, which predates scripts/lint.zsh" >&2
+    print -r -- "skipping ${1}, which predates this repo's zsh lint" >&2
 
     return 0
   fi
@@ -86,18 +93,50 @@ lint_commit() {
     return 1
   fi
 
-  if [[ ! -f ${commit_copy}/scripts/lint.zsh ]]; then
-    print -r -- "${1} removes scripts/lint.zsh" >&2
-    rm -rf -- "${commit_copy:?}"
-
-    return 1
-  fi
-
-  /bin/zsh -f "${commit_copy}/scripts/lint.zsh"
+  lint_export "${1}" "${commit_copy}"
   lint_status="$?"
   rm -rf -- "${commit_copy:?}"
 
   return "${lint_status}"
+}
+
+# Lints an exported commit with the linter that commit uses. Tested.
+#
+# - A commit with the package's config is checked by the installed package, and
+#   one from before the package by its own scripts/lint.zsh.
+#
+# - A commit that pins another version only gets a warning. A branch that bumps
+#   the linter partway pins two versions, so refusing would block it for good.
+lint_export() {
+  if ((${#} != 2)); then
+    print -r -- "lint_export needs a commit and its folder" >&2
+
+    return 2
+  fi
+
+  if [[ -f ${2}/${LINT_CONFIG_NAME} ]]; then
+    if ! is_linter_installed; then
+      return 1
+    fi
+
+    if ! is_installed_version_pinned "${2}"; then
+      print -r -- "linting ${1} with the installed version anyway" >&2
+    fi
+
+    run_package_lint "${2}"
+
+    return "$?"
+  fi
+
+  if [[ -f ${2}/scripts/lint.zsh ]]; then
+    /bin/zsh -f "${2}/scripts/lint.zsh"
+
+    return "$?"
+  fi
+
+  print -r -- "${1} removes ${LINT_CONFIG_NAME}, so nothing can lint it" >&2
+
+  return 1
 }
 
 # Lists commits the destination already holds, to leave out of the check.
@@ -225,6 +264,15 @@ main() {
 
   return 0
 }
+
+# A sourced file can be missing or stop partway and the hook would carry on, so
+# check that its last function loaded. Tested.
+source "${HOOK_LIB}"
+
+if [[ -z ${functions[run_package_lint]:-} ]]; then
+  print -r -- "could not load all of ${HOOK_LIB}" >&2
+  exit 1
+fi
 
 # A named template, because macOS `mktemp -d` ignores TMPDIR without one.
 if ! EXPORT_ROOT="$(mktemp -d "${${TMPDIR:-/tmp}%/}/pre-push.XXXXXX")"; then

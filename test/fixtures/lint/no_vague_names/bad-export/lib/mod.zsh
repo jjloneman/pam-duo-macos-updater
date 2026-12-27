@@ -1,1 +1,0 @@
-export tmp=2

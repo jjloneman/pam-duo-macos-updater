@@ -19,8 +19,9 @@ Cisco. See [README.md](README.md).
 - `bin/pam-duo-macos-updater`: the script the user runs, still imported code in
   its earlier style, and `libexec/pam-duo-macos-updater-root`: the
   self-contained helper root runs.
-- `scripts/lint.zsh`: the lint entry point, with its rules under
-  `scripts/lint/`.
+- `zsh-lint.config.zsh`: how the shared linter checks this repo, and
+  `scripts/lint/`: the rules only this repo has.
+- `scripts/hooks/`: what the git hooks source.
 - `scripts/coverage.zsh`: the coverage tracer, with its line reading in
   `scripts/coverage/`.
 - `scripts/test.zsh`: runs the named test files, or every `test/*.test.zsh`,
@@ -32,17 +33,17 @@ Cisco. See [README.md](README.md).
 - `test/helpers.zsh`: shared assertions, and `test/hook_helpers.zsh`: scratch
   repos and a stub pnpm for the hook tests, which stop the run rather than act
   outside their scratch folder.
-- `test/fixtures/lint/<rule>/bad*/` and `good*/`: small trees for each lint
-  rule, where each must pass or fail on its own, so an easy form can't hide a
-  missed hard one. They're excluded from formatting, because many are
-  deliberately wrong.
+- `test/fixtures/lint/<rule>/bad*/` and `good*/`: small trees for each of this
+  repo's own lint rules, where each must pass or fail on its own, so an easy
+  form can't hide a missed hard one. They're excluded from formatting, because
+  many are deliberately wrong.
 - `docs/decisions/`, `docs/references/`, `docs/playbooks/`: OKF v0.3 bundles,
   with their settings in `okf.config.json`.
 - `.claude/skills/okf-*/` and the hook in `.claude/settings.json`: written by
   `okf init`, so never edit them by hand.
 - `.githooks/`: `pre-commit` formats staged files and lints an export of the
   index, refusing a partly staged file, and `pre-push` lints an export of every
-  commit the push adds, skipping ones from before `scripts/lint.zsh` existed. CI
+  commit the push adds, skipping ones from before this repo had a linter. CI
   runs formatting and tests on what's pushed. `pnpm install` turns them on.
 - `.changeset/`: pending changesets.
 - `.github/workflows/`: `ci.yml`, `release.yml`, `renovate.yml`,
@@ -52,7 +53,7 @@ Cisco. See [README.md](README.md).
 - `.github/rulesets/main.json`: `main`'s branch rules, kept as code. Editing it
   changes nothing on GitHub until the owner has it applied.
 
-The formatter config, setup action and release steps come from
+The zsh linter, formatter config, setup action and release steps come from
 [jj-kit](https://github.com/jjloneman/jj-kit), the owner's shared repo tooling,
 and the record checks from [okf-tools](https://github.com/jjloneman/okf-tools).
 [What comes from jj-kit and okf-tools](docs/decisions/repo-tooling.md) says what
@@ -97,7 +98,7 @@ with its evidence. Read it before writing or reviewing zsh.
   level, which lint enforces. This once made the test runner find no tests and
   report success, so a runner must also fail on finding nothing.
 - **`[[:space:]]#` needs `extended_glob`,** which stays off, and lint rejects
-  it. Use `trim_line` in `scripts/lint/scan.zsh`.
+  it. In a lint rule, use the linter's `trim_line`.
 - **macOS `mktemp` ignores `TMPDIR` without a template,** so lint requires one.
 - **BSD `chmod` doesn't accept `--`,** unlike `rm`, `cp` and `mkdir`.
 - **`$'\n'` doesn't expand inside double quotes.** Put it in a constant.
@@ -106,6 +107,8 @@ with its evidence. Read it before writing or reviewing zsh.
   escaped parentheses. Rewrite the form, and never exclude the file.
 - **`warn_nested_var` fires on assigning a global from a function.** Use
   `typeset -g` on each assignment.
+- **An `EXIT` trap doesn't run on a signal** unless the signal's own trap exits,
+  so a script that cleans up also traps `HUP`, `INT` and `TERM`.
 - **Before signalling a process in a test, wait for proof its trap is set,** not
   for an earlier marker or a fixed sleep. The harness once sent `HUP` while the
   helper's marker still read `pending`, so CI saw 129 rather than 4.
@@ -123,19 +126,30 @@ Future sessions should be able to fail faster than this one did.
 
 ## 🧹 Lint
 
-`scripts/lint.zsh` enforces the rules above, and prints
-`path:line: rule: message`.
+`pnpm lint` enforces the rules above, and prints `path:line: rule: message`. It
+runs `@jjloneman/jj-kit-zsh-lint`, whose
+[README](https://github.com/jjloneman/jj-kit/tree/main/packages/zsh-lint#readme)
+lists every rule and setting.
+[Where the zsh linter lives](docs/decisions/shared-zsh-lint.md) says why.
 
-- **A new rule needs a fixture.** `test/lint.test.zsh` fails unless rules and
-  `test/fixtures/lint/` match one to one, and each rule catches every `bad*`
-  tree and passes every `good*` tree.
+- **A general rule goes in the package,** and one about this repo alone in
+  `scripts/lint/`, with globals starting with `REPO_`.
+- **A new rule here needs a fixture.** `test/lint.test.zsh` fails unless this
+  repo's rules and `test/fixtures/lint/` match one to one, and each rule catches
+  every `bad*` tree and passes every `good*` tree.
+- **A new zsh file must match a class** in `zsh-lint.config.zsh`, and a glob in
+  `prettier.config.ts`. A test fails when the two differ.
 - **Grep-style checks can't fully parse zsh.** If a rule turns out too noisy to
   trust, move it to review and say so in the issue, rather than weakening
   others.
-- **`scripts/lint-legacy.txt` is temporary.** It's for imported code only: issue
-  2 adds files, issues 3 and 4 remove them, and issue 4 deletes the list and its
-  code. Listed files skip style rules, but `zsh -n`, `helper_sources_nothing`,
-  comment width and the formatter still apply. Never add new code to it.
+- **The config's two exemptions are temporary,** for imported code that issues 3
+  and 4 convert. `zsh -n`, `helper_sources_nothing`, comment width and the
+  formatter still apply. Never exempt new code.
+- **The hooks need `pnpm install` in each worktree.** `pre-commit` also refuses
+  when the staged `package.json` pins another version of the linter than the one
+  installed, and `pre-push` warns.
+- **Push from a checkout that has `zsh-lint.config.zsh`.** An older one's
+  `pre-push` refuses newer commits, as they have no `scripts/lint.zsh`.
 - **Left to review:** whether a name describes its value, whether a boolean's
   name starts with one of the question words, whether a failure-modes table is
   complete, and whether a value was checked before reaching `(( ))`.

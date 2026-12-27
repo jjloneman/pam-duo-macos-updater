@@ -2,9 +2,9 @@
 type: Decision
 title: "What comes from jj-kit and okf-tools"
 description:
-  "The formatter config, setup action, release steps and PR checks come from
-  jj-kit, and record checks and sign-off from okf-tools, both the owner's, while
-  the zsh lint and git hooks stay local."
+  "The zsh linter, formatter config, setup action, release steps and PR checks
+  come from jj-kit, and record checks and sign-off from okf-tools, both the
+  owner's, while the git hooks stay local."
 tags:
   - changesets
   - ci
@@ -17,8 +17,10 @@ tags:
   - scorecard
   - sign-off
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-26T09:28:33Z" }
-verified: { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
 ---
 
 # What comes from jj-kit and okf-tools
@@ -38,7 +40,8 @@ approved the plans in [#69] and [#23] that day.
 ### jj-kit
 
 - **Taken as packages:** the formatter config for zsh, the changelog format, the
-  README's badge row, and the size check on `AGENTS.md`.
+  README's badge row, the size check on `AGENTS.md`, and, since [#68], the zsh
+  linter, as [Where the zsh linter lives](shared-zsh-lint.md) says.
 - **Taken as actions and workflows:** the setup steps, the changeset check, the
   two release steps, the owner's approval of a version PR, and the OpenSSF
   Scorecard run.
@@ -68,7 +71,7 @@ Options that lost:
   keep a setting that differs from the owner's other repos.
 - **Rejected: wait for the shared zsh linter in [#68].** It wasn't published on
   2026-12-26, and it needs the exemption this adds, so the owner had this go
-  first.
+  first, and the linter came in its own change.
 
 ### okf-tools
 
@@ -105,7 +108,9 @@ Options that lost:
 - **Rejected: `tags-vocabulary`,** a fixed list of tags, which this few records
   don't need.
 - **Rejected: `okf check` in the pre-commit hook.** The hook lints an export of
-  the index, which has no `node_modules` to run it from.
+  the index, which has no `node_modules` to run it from. Since [#68] the hook
+  runs the zsh linter from the checkout's own, so this could be reopened, but
+  every pull request already runs the check.
 
 ## Why
 

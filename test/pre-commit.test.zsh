@@ -51,7 +51,7 @@ test_deleted_rule_file() {
 
   # Given - a commit that only deletes a lint rule file
   new_scratch_repo
-  git_setup rm --quiet -- scripts/lint/rules_banned.zsh
+  git_setup rm --quiet -- scripts/lint/rules_tests.zsh
 
   # When - running the hook
   run_hook
@@ -114,25 +114,6 @@ test_format_restages() {
   # Then - it passes, and the staged copy is the reformatted one
   expect_equal "status" "0" "${HOOK_STATUS}"
   expect_contains "staged text" "formatted" "${staged_text}"
-
-  return 0
-}
-
-# Tests that a commit is refused when the index has no lint to run.
-test_missing_lint() {
-  describe "pre-commit, with no lint in the index"
-  test_case "refuses the commit and says why"
-
-  # Given - a staged file in a repo with no lint
-  new_plain_repo
-  stage_notes
-
-  # When - running the hook
-  run_hook
-
-  # Then - it refuses, naming the missing script
-  expect_equal "status" "1" "${HOOK_STATUS}"
-  expect_contains "message" "scripts/lint.zsh" "${HOOK_OUTPUT}"
 
   return 0
 }
@@ -255,7 +236,7 @@ test_symlink_skipped() {
 
   # Given - a staged symlink, and a staged regular file
   new_scratch_repo
-  ln -s scripts/lint.zsh link.zsh
+  ln -s scripts/lint/rules_tests.zsh link.zsh
   print -r -- "staged" > notes.md
   git_setup add -- link.zsh notes.md
 
@@ -277,7 +258,6 @@ main() {
   test_deleted_rule_file
   test_failures_stop
   test_format_restages
-  test_missing_lint
   test_nothing_or_partly_staged
   test_partial_commit
   test_signal_cleanup
@@ -294,7 +274,12 @@ main() {
   return "$?"
 }
 
-start_scratch
+# zsh skips EXIT on a signal unless the signal's own trap exits.
 trap remove_scratch EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start_scratch
 main "$@"
 exit "$?"

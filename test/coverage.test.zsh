@@ -20,6 +20,35 @@ typeset -gr FIXTURE_DIR="${REPO_ROOT}/test/fixtures/coverage/basic"
 source "${0:A:h}/coverage_helpers.zsh"
 source "${0:A:h}/helpers.zsh"
 
+# Tests a checkout where nobody ran pnpm install.
+test_missing_linter() {
+  local coverage_output
+  local -i coverage_status
+
+  describe "coverage.zsh, with no linter installed"
+  test_case "fails and says what to run"
+
+  # Given - the fixture, with its own copy of the tool and no node_modules
+  copy_fixture
+  cp -R -- "${REPO_ROOT}/scripts" "${PROBE_ROOT}"
+
+  # When - measuring every test file with that copy
+  coverage_output="$(
+    if cd -- "${PROBE_ROOT:?}"; then
+      /bin/zsh -f scripts/coverage.zsh 2>&1
+    else
+      exit 9
+    fi
+  )"
+  coverage_status="$?"
+
+  # Then - it fails, naming the command
+  expect_equal "status" "1" "${coverage_status}"
+  expect_contains "message" "run pnpm install" "${coverage_output}"
+
+  return 0
+}
+
 # Tests that one real-only entry fails the run with the message given.
 test_real_only_entry() {
   if ((${#} != 3)); then
@@ -213,6 +242,7 @@ test_targets() {
 
 # Runs every test, then removes the scratch folder.
 main() {
+  test_missing_linter
   test_real_only_errors
   test_report
   test_report_variants
@@ -225,8 +255,12 @@ main() {
   return "$?"
 }
 
-# Removes the scratch folder however the run ends.
+# Removes the scratch folder however the run ends. zsh skips EXIT on a signal
+# unless the signal's own trap exits.
 trap 'remove_probe_root' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 main "$@"
 exit "$?"

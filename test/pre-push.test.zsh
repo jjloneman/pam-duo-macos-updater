@@ -93,9 +93,9 @@ test_bad_commits_elsewhere() {
 
   test_case "refuses a commit that removes lint"
 
-  # Given - a commit that removes scripts/lint.zsh
+  # Given - a commit that removes the linter's config
   new_fixed_repo
-  git_setup rm --quiet -- scripts/lint.zsh
+  git_setup rm --quiet -- zsh-lint.config.zsh
   git_setup commit --quiet --no-verify -m "remove lint"
   removal_commit="$(git_setup rev-parse HEAD)"
 
@@ -219,7 +219,12 @@ main() {
   return "$?"
 }
 
-start_scratch
+# zsh skips EXIT on a signal unless the signal's own trap exits.
 trap remove_scratch EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start_scratch
 main "$@"
 exit "$?"
