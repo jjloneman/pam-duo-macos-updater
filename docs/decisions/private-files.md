@@ -13,8 +13,9 @@ tags:
   - ps
   - secrets
   - umask
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:45:41Z" }
+verified: { by: "human:jjloneman", at: "2026-12-27T18:23:45Z" }
 sources:
   - id: curl-manual
     resource: https://curl.se/docs/manpage.html
