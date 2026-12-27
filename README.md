@@ -174,9 +174,20 @@ This describes the imported code. It isn't ready for anyone to install yet.
 | The daily launchd job    | `io.github.jjloneman.pam-duo-macos-updater-check`                |
 | Install markers and lock | `/var/run/pam-duo-macos-updater-*`, `pam-duo-macos-updater.lock` |
 
-- **The topic is required:** without it, the daily check fails rather than
-  staying quiet. Keep it out of anything public, since anyone with it can read
-  the alerts.
+- **The topic is required:** without it, the daily check fails once it has
+  something to send, but not before. Keep it out of anything public, since
+  anyone with it can read the alerts or send fake ones.
+- **Other accounts on the Mac may be able to read the topic.** Nothing checks
+  its file's mode, so make it private with
+  `chmod 600 ~/.config/pam-duo-macos-updater/ntfy-topic`. While an alert is
+  being sent, `ps` shows the topic too, and a mistyped one can reach the log.
+  See [who can read the tool's files and topic](docs/decisions/private-files.md)
+  for the planned fix.
+- **Keep the state folder closed to other accounts.** It's created with your
+  usual mode, normally 755, which lets others look but not write. With a looser
+  umask, such as 002, another account could write there and run a command as
+  you. Close it with `chmod 700 ~/.local/state/pam-duo-macos-updater` and
+  `chmod go-w ~/.local ~/.local/state`.
 - **Exit codes** are in [the exit codes record](docs/references/exit-codes.md).
 
 ## 🧪 What has been tested
