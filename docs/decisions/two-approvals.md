@@ -13,9 +13,11 @@ tags:
   - sudo
   - touch-id
   - unattended
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:15Z" }
-verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix

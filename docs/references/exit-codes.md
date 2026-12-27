@@ -12,9 +12,11 @@ tags:
   - restore
   - root
   - status
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:45:30Z" }
-verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
 ---
 
 # Exit codes
