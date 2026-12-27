@@ -12,9 +12,11 @@ tags:
   - shell
   - shellcheck
   - zsh
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
-verified: { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
 sources:
   - id: chazelas-arith
     resource: https://www.zsh.org/mla/workers/2021/msg01243.html
