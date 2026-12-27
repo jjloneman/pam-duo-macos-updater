@@ -14,8 +14,10 @@ tags:
   - touch-id
   - unattended
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T06:22:35Z" }
-verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:15Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
@@ -96,9 +98,15 @@ Evidence, from the earlier script, on one Mac with duo_unix 2.3.0 and OpenSSL
   and duo_unix releases.
 - **The live module and the backup match after a rollback,** because the install
   overwrites the backup with the live module before swapping.
-- **Leftover state is handled first:** if an earlier install never finished, the
-  proven module is restored before anything else, so an unproven one can't
-  become the backup.
+- **Leftover state is handled first:** if an earlier install left its marker,
+  the proven module is restored before the new one is staged, so an unproven one
+  can't become the backup. The helper's safety checks come first, and a refusal
+  there restores nothing (Inferred 2026-12-27, from the code).
+  - **A restart removes that marker,** and the next install then keeps the
+    unproven module as the backup (Tested 2026-12-27, with the marker missing in
+    place of a restart).
+    [Issue 24](https://github.com/jjloneman/pam-duo-macos-updater/issues/24)
+    fixes it.
 - **A forced kill can skip the restore.** A leftover marker then raises an
   alert.
 - **Touch ID is a known gap.** With `pam_tid.so` before Duo and a fingerprint

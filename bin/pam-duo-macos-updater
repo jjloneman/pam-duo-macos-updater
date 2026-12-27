@@ -26,6 +26,9 @@
 # - Every failure exits non-zero and says why, and the daily job also alerts.
 #   `update` and `status` report a daily job that has stopped succeeding.
 #
+# - A problem left from earlier, such as a pulled release, doesn't always make
+#   `auto` or `status` fail. docs/references/exit-codes.md lists which do.
+#
 # - The part that needs root is in pam-duo-macos-updater-root, run from a
 #   root-owned copy. An install stops if that copy differs from this repo's,
 #   so a changed helper waits for a person to review and install it.
@@ -35,9 +38,10 @@
 #   approve installs you started, from a copy you trust.
 #
 # Usage: pam-duo-macos-updater auto | build | check | install | install-helper
-#        | rebuild
+#        | rebuild | status
 #
-# - auto: for `update`, reports state and rebuilds if a release is ready.
+# - auto: for `update`, reports state, warns if the daily job has stopped
+#   succeeding, and rebuilds if a release is ready.
 #
 # - build: builds and verifies a module, then discards it. Installs nothing.
 #
@@ -262,6 +266,10 @@ alert() {
 #   run on Macs that don't.
 #
 # - Returns 1 on any failure, so `update` can say so while carrying on.
+#
+# - Of the problems left from earlier, it reports only a daily job that has
+#   stopped succeeding, and OpenSSL's series ending, which doesn't fail it. It
+#   checks the helper too, but only when there's a release to install.
 auto() {
   # Nothing to keep patched without a module.
   [[ -e $PAM_MODULE_PATH ]] || return 0
@@ -1087,7 +1095,19 @@ sha256_of() {
   print -r -- "${line%% *}"
 }
 
-# Print the versions, the daily job, and anything needing attention.
+# Print the versions, the daily job, and most problems needing attention.
+#
+# - It doesn't check for a release that's no longer listed, which shows only
+#   once the daily check finds it, in its log lines or as a standing alert.
+#
+# - It doesn't check for a missing ntfy topic file either, which shows only in
+#   those log lines, and only when an alert was due.
+#
+# - Returns 1 for a failed lookup, an unreadable module, a daily job that has
+#   stopped succeeding, a helper problem, or an install that never finished.
+#
+# - Standing alerts, a failed last run and OpenSSL's series ending are printed,
+#   but don't change what it returns.
 status() {
   # A Mac with no module has nothing else to report.
   if [[ ! -e $PAM_MODULE_PATH ]]; then
@@ -1095,7 +1115,7 @@ status() {
     return 0
   fi
 
-  # Set to 1 by any problem, so scripts can rely on the exit status.
+  # Set to 1 by the problems listed above, not by every one it prints.
   local failed=0
 
   # Report the module, which works with no network.
@@ -1142,7 +1162,7 @@ status() {
   print -r -- "--- $LOG_DIR/check.log"
   tail -n 5 "$LOG_DIR/check.log" 2> /dev/null
 
-  # Report whether everything was fine.
+  # Fail if any problem above counted.
   return $failed
 }
 

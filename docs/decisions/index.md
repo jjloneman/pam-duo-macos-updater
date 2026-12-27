@@ -14,6 +14,9 @@ description:
 - [How a dead daily check gets noticed](dead-daily-check.md) - Each good daily
   check will put off a warning held by ntfy, so the phone hears only when checks
   stop, and install will run a check at once.
+- [What auto and status return for standing problems](standing-problems.md) -
+  Both commands will print every problem that needs a person and return 1, using
+  one list, while a release that is ready or held never counts.
 - [What comes from jj-kit and okf-tools](repo-tooling.md) - The formatter
   config, setup action, release steps and PR checks come from jj-kit, and record
   checks and sign-off from okf-tools, both the owner's, while the zsh lint and
