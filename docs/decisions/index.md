@@ -14,6 +14,9 @@ description:
 - [How a dead daily check gets noticed](dead-daily-check.md) - Each good daily
   check will put off a warning held by ntfy, so the phone hears only when checks
   stop, and install will run a check at once.
+- [How tests load a module](test-seam.md) - A test sources a module from lib
+  directly and defines stand-ins for whatever it calls, and one file holds every
+  setting the modules use, for tests to replace.
 - [What auto and status return for standing problems](standing-problems.md) -
   Both commands will print every problem that needs a person and return 1, using
   one list, while a release that is ready or held never counts.

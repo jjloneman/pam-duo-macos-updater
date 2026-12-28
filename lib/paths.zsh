@@ -1,0 +1,144 @@
+# Every path, address, limit and security setting the modules use.
+#
+# - Nothing here is read from the environment, except the home folder. Tests
+#   replace this file instead.
+#
+# - The script keeps a few of its own, such as its PATH, so a sandbox copy of it
+#   patches those too. docs/decisions/test-seam.md lists them.
+#
+# - The root-owned helper sources nothing, so it repeats the module's path and
+#   the markers. A test checks that they match.
+
+# The launchd job, which runs at CHECK_HOUR.
+typeset -gr AGENT_LABEL="io.github.jjloneman.pam-duo-macos-updater-check"
+
+# Give up on sending an alert after this long, as it's one small request.
+typeset -gri ALERT_TIMEOUT_SECONDS=30
+
+# The hour the daily check runs, after the 09:00 Homebrew job.
+typeset -gri CHECK_HOUR=10
+
+# The only PATH a build sees, so nothing in Homebrew can affect it.
+typeset -gr CLEAN_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+
+# Root-only marker that the new module has been proven; anyone can see it.
+typeset -gr CONFIRMED_FLAG="/var/run/pam-duo-macos-updater-confirmed"
+
+# launchd's domain for agents in this user's login session.
+typeset -gr DOMAIN="gui/${EUID}"
+
+# Give up on a tarball after this long, which allows for a slow connection.
+typeset -gri DOWNLOAD_TIMEOUT_SECONDS=600
+
+# Where Duo publishes each tarball's checksum.
+typeset -gr DUO_CHECKSUMS_URL="https://duo.com/docs/checksums"
+
+# Where Duo publishes each tarball.
+typeset -gr DUO_DOWNLOAD_URL="https://dl.duosecurity.com"
+
+# Duo's repo on GitHub, which has its release dates.
+typeset -gr DUO_REPO_URL="https://api.github.com/repos/duosecurity/duo_unix"
+
+# Duo's releases on GitHub.
+#
+# Order: it's built from DUO_REPO_URL.
+typeset -gr DUO_RELEASES_URL="${DUO_REPO_URL}/releases"
+
+# The root-owned helper that sudo runs.
+typeset -gr HELPER_PATH="/usr/local/libexec/pam-duo-macos-updater-root"
+
+# The copy of the helper in this repo, found from this file's own real path.
+typeset -gr HELPER_SOURCE="${0:A:h:h}/libexec/pam-duo-macos-updater-root"
+
+# Keep this many build logs, so a failure can still be read later.
+typeset -gri KEPT_BUILD_LOGS=5
+
+# Where launchd and the builds write their output.
+typeset -gr LOG_DIR="${HOME}/Library/Logs/pam-duo-macos-updater"
+
+# Give up on a web page or release list after this long, as they're small.
+typeset -gri LOOKUP_TIMEOUT_SECONDS=60
+
+# A build needs well under this much space, but a full disk fails confusingly.
+typeset -gri MIN_FREE_GB=2
+
+# How long a release must have been public before it may be installed.
+typeset -gri MORATORIUM_DAYS=7
+
+# Try a request again this many times, which gets past a brief network problem.
+typeset -gri NETWORK_RETRIES=3
+
+# The public server that alerts go through.
+typeset -gr NTFY_URL="https://ntfy.sh"
+
+# OpenSSL's repo on GitHub, whose release data includes each checksum.
+typeset -gr OPENSSL_REPO_URL="https://api.github.com/repos/openssl/openssl"
+
+# OpenSSL's releases on GitHub.
+#
+# Order: it's built from OPENSSL_REPO_URL.
+typeset -gr OPENSSL_RELEASES_URL="${OPENSSL_REPO_URL}/releases"
+
+# Only take fixes from this long-term-support series, so a new major version
+# can't break the build.
+typeset -gr OPENSSL_SERIES="3.5"
+
+# OpenSSL's pages on GitHub.
+typeset -gr OPENSSL_SITE_URL="https://github.com/openssl/openssl"
+
+# Where OpenSSL publishes each tarball.
+#
+# Order: it's built from OPENSSL_SITE_URL.
+typeset -gr OPENSSL_DOWNLOAD_URL="${OPENSSL_SITE_URL}/releases/download"
+
+# When OPENSSL_SERIES stops getting fixes.
+typeset -gr OPENSSL_SUPPORT_ENDS="2030-04-08"
+
+# Warn this long before OPENSSL_SUPPORT_ENDS.
+typeset -gri OPENSSL_SUPPORT_WARNING_DAYS=180
+
+# The installed module.
+typeset -gr PAM_MODULE_PATH="/usr/local/lib/pam/pam_duo.so"
+
+# Repeat an unresolved alert this often when the daily check itself is failing.
+#
+# - Each duration is assigned, then made read-only, as `typeset -gr x=$(...)`
+#   reports success even when the command inside fails.
+if ! REALERT_FAILURE_SECONDS="$(to_seconds hours=20)"; then
+  return 1
+fi
+
+typeset -gr REALERT_FAILURE_SECONDS
+
+# Repeat any other unresolved alert this often.
+if ! REALERT_SECONDS="$(to_seconds days=7)"; then
+  return 1
+fi
+
+typeset -gr REALERT_SECONDS
+
+# The most releases GitHub lists on one page, which covers years of them.
+typeset -gri RELEASES_PER_PAGE=100
+
+# Show this much of a build's log when a step fails, to fit a compiler error.
+typeset -gri SHOWN_BUILD_LOG_LINES=20
+
+# Show this much of an install's log when it fails, as the helper says little.
+typeset -gri SHOWN_INSTALL_LOG_LINES=5
+
+# Treat the daily job as broken after this long without a success.
+if ! STALE_CHECK_SECONDS="$(to_seconds days=3)"; then
+  return 1
+fi
+
+typeset -gr STALE_CHECK_SECONDS
+
+# Where the script keeps what it remembers, and builds.
+typeset -gr STATE_DIR="${HOME}/.local/state/pam-duo-macos-updater"
+
+# Root-only marker that a swap is under way; anyone can see it.
+typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"
+
+# The ntfy topic, one line. Required: without it, alerts would silently go
+# nowhere.
+typeset -gr TOPIC_FILE="${HOME}/.config/pam-duo-macos-updater/ntfy-topic"
