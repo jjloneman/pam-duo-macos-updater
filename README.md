@@ -222,8 +222,9 @@ pnpm okf:verify
 
 - **`pnpm install`** installs the repo's tooling, such as the formatter and
   Changesets, and turns on the git hooks.
-- **`pnpm check`** formats, writes the badges at the top of this page, checks
-  the size of `AGENTS.md`, lints, tests and checks the records in `docs/`.
+- **`pnpm check`** checks that your zsh is a version this repo was tested on,
+  formats, writes the badges at the top of this page, checks the size of
+  `AGENTS.md`, lints, tests and checks the records in `docs/`.
 - **`pnpm test`** runs the tests on their own.
 - **`pnpm coverage`** runs the tests with a line tracer, and prints each file's
   coverage and missed lines.

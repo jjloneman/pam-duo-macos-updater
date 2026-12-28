@@ -62,8 +62,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # The runner's zsh may differ from the 5.9 the rules were tested on.
-      - run: /bin/zsh --version
+      # First, so a new zsh is named before it can break lint or a test. It runs
+      # directly, as it needs nothing installed. `pnpm test` runs it again.
+      - name: 🐚 Check the zsh version
+        run: |
+          /bin/zsh --version
+          /bin/zsh -f test/zsh-version.test.zsh
 
       - uses: jjloneman/jj-kit/actions/setup@e9d58c9565edc4ec2af2ec43e6e1b3497bcedcca # setup@0.2.0
       - run: pnpm format:check

@@ -187,8 +187,13 @@ checks.
 
 ## ✅ Checks
 
-- **`pnpm check`** formats, writes the README's badges, checks this file's size,
-  lints, tests and checks the records. Run it once over a batch of edits.
+- **`pnpm check`** checks the zsh version, formats, writes the README's badges,
+  checks this file's size, lints, tests and checks the records. Run it once over
+  a batch of edits.
+  - **`pnpm zsh:version`** fails when `/bin/zsh` is a version the zsh rules
+    weren't tested on, and says what to do. `test/zsh-version.test.zsh` holds
+    the versions. CI runs it before installing anything, so it can't need a
+    package.
   - **`pnpm badges`** writes the row from `package.json` and the workflows, so
     change its settings under `jj-kit.badges` there, never the row.
   - **`pnpm agents:size`** fails once this file passes 24 KiB, since Codex
