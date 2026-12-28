@@ -2,8 +2,8 @@
 type: Decision
 title: "Why failmode must come before other settings"
 description:
-  "Duo stops at the first config line it can't read, so the helper will accept
-  only ikey, skey and host above failmode = secure."
+  "Duo stops at the first config line it can't read, so the helper accepts only
+  ikey, skey and host above failmode = secure."
 tags:
   - config
   - duo
@@ -13,8 +13,10 @@ tags:
   - parser
   - typo
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T07:28:20Z" }
-verified: { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:19:40Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T17:52:37Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
@@ -25,6 +27,9 @@ sources:
   - id: duo-unix-source-2-3-0
     resource: https://github.com/duosecurity/duo_unix/tree/duo_unix-2.3.0
     title: duo_unix 2.3.0 source
+  - id: helper-config-test
+    resource: ../../test/helper-config.test.zsh
+    title: The configs the helper must accept and refuse
 ---
 
 # Why failmode must come before other settings
@@ -49,16 +54,15 @@ The owner chose this on 2026-12-25.
   more of the setting above it.
 - **No line may be 199 bytes or longer.** Duo can cut one there and read the
   rest as a new line.
-- **`failmode` is set exactly once,** as today.
+- **`failmode` is set exactly once.**
 - **The check compares bytes,** with `LC_ALL=C`, as Duo does.
 - **A check that can't run refuses,** such as when `grep` can't read the file.
 - **The refusal says what to move,** and never prints a line of the file, which
   may hold the secret key.
 
-The helper will refuse a file that breaks any of these before it swaps anything.
-[Issue 25](https://github.com/jjloneman/pam-duo-macos-updater/issues/25) adds
-that. Until then, it only looks for the `failmode = secure` line, wherever it
-is.
+The helper refuses a file that breaks any of these before it swaps anything,
+since [issue 25](https://github.com/jjloneman/pam-duo-macos-updater/issues/25).
+Before that, it only looked for the `failmode = secure` line, wherever it was.
 
 Options that lost:
 
@@ -116,26 +120,50 @@ With a UTF-8 locale instead, the chosen rule accepted 4 of the written configs
 that fail open, because `grep` then takes a Unicode space for a plain one and
 counts characters rather than bytes.
 
+### The helper's own code
+
+The helper's function itself was compared with Duo's parser (Tested 2026-12-28).
+
+- **How:** Duo's `lib/ini.c` and `lib/util.c` from each version were compiled
+  with a small driver that reads a config and prints the `failmode` it ends
+  with, in the C locale and a UTF-8 one. The helper ran from a UTF-8 locale. A
+  config counts as failing open if any of those four runs ended with `safe`.
+- **Result:** of 3,222 configs, 222 written and 3,000 random, Duo failed open on
+  1,745. The helper accepted none of those. The helper before issue 25 accepted
+  466 of them.
+- **What the repo's tests keep:** 39 written configs, each grouped by the
+  verdict Duo's parser gave it.[^helper-config-test] They don't run Duo's
+  parser, so a new Duo version means comparing again. The driver and the random
+  configs aren't in this repo, so they'd have to be written again first.
+
 ## Consequences
 
+- **An installed helper has this check only once it's updated,** by running
+  `install-helper`.
 - **An install may be refused until the line is moved.** A config that sets
   anything but those three above `failmode` has to have the line moved up, by
   its owner, as root.
+- **A refused config also holds up a restore.** If an earlier install never
+  finished, its unproven module stays live until the config passes (Tested
+  2026-12-28).
+  [Issue 27](https://github.com/jjloneman/pam-duo-macos-updater/issues/27) is to
+  restore first.
 - **A typo below the line is still accepted.** Duo then fails closed (Tested
   2026-12-25), and `sudo` asks for the password (Inferred 2026-12-25 from the
   PAM line being `sufficient`).
-- **`failmode = secure ; note` is refused,** as today, though Duo accepts it
-  (both Tested 2026-12-25).
+- **`failmode = secure ; note` is refused,** as it always was, though Duo
+  accepts it (both Tested 2026-12-25).
 
 ## Not verified
 
-- **The helper's own code under this rule.** Issue 25 writes it, and should
-  compare it with Duo's parser rather than with these patterns.
+- **A real install with this check,** as root, with a real config.
 - **The tested Mac's config wasn't read,** so whether it needs the line moved
   isn't known.
-- **Whether `sudo` passes the caller's locale to the helper.** Setting `LC_ALL`
-  makes it not matter.
+- **Whether `sudo` passes the caller's locale or `GREP_OPTIONS` to the helper.**
+  Setting `LC_ALL` and clearing `GREP_OPTIONS` make it not matter.
 - **Other ways past the push aren't covered.** A `groups` setting can leave a
   user out of Duo, as [Why the proof needs autopush](autopush.md) says. The
   `conf=` option on the PAM line can point Duo at another file, which the helper
   never reads (Sourced 2026-12-25) [duo-unix-source].
+
+[^helper-config-test]: The configs the helper must accept and refuse.

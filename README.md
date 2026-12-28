@@ -57,7 +57,8 @@ setup it comes from.
 - **`failmode = secure` must come before most other settings.** Duo stops at the
   first config line it can't read, so a typo above that line can let `sudo`
   through with no push and no password. Only `ikey`, `skey` and `host` belong
-  above it. Nothing checks for this yet. See
+  above it. An install is refused if a typo or any other setting is, or if any
+  line is indented or 199 bytes or longer. See
   [why failmode must come before other settings](docs/decisions/failmode-position.md).
 - **Installs need Duo's `autopush = yes`.** Nothing can be typed into the second
   approval, so without it no push arrives, and the old module is restored after
