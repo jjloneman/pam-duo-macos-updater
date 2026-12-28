@@ -37,8 +37,9 @@ this installs, so run it again when a hook asks.
 pnpm check
 ```
 
-This formats, writes the README's badges, checks the size of `AGENTS.md`, lints,
-tests, and checks the records in `docs/`. CI runs the same checks.
+This checks that your zsh is a version this repo was tested on, formats, writes
+the README's badges, checks the size of `AGENTS.md`, lints, tests, and checks
+the records in `docs/`. CI runs the same checks.
 
 - **If you change a record,** run `pnpm exec okf guide` first for the rules, and
   leave it a draft. Only the maintainer signs records off.

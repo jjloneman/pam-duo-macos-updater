@@ -12,8 +12,8 @@ tags:
   - shell
   - shellcheck
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T15:39:24Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
@@ -79,6 +79,11 @@ changing `AGENTS.md`'s conventions, `zsh-lint.config.zsh` or `scripts/lint/`.
 Zsh's development NEWS says 5.10 refines `ERR_EXIT` and `ERR_RETURN` [zsh-news],
 and its README lists changes to `always`, `source` and `&&` / `||` [zsh-readme].
 Rerun the error tests before adopting it.
+
+`test/zsh-version.test.zsh` fails CI and `pnpm check` when `/bin/zsh` isn't a
+version it lists. Before adding one to its `TESTED_ZSH_VERSIONS`, rerun what's
+marked Tested here on that version, and record the results. A version in its
+`PROVISIONAL_ZSH_VERSIONS` hasn't had that yet, so nothing here covers it.
 
 ## Which linters support zsh
 

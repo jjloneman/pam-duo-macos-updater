@@ -22,7 +22,7 @@
     "badges": "jj-kit-readme-badges README.md",
     "badges:check": "jj-kit-readme-badges --check README.md",
     "changeset": "changeset",
-    "check": "pnpm format && pnpm badges && pnpm agents:size && pnpm lint && pnpm test && pnpm okf:callers && pnpm okf:check",
+    "check": "pnpm zsh:version && pnpm format && pnpm badges && pnpm agents:size && pnpm lint && pnpm test && pnpm okf:callers && pnpm okf:check",
     "coverage": "/bin/zsh -f scripts/coverage.zsh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -32,7 +32,8 @@
     "okf:index": "okf index",
     "okf:verify": "okf verify",
     "prepare": "git config --local --get core.hooksPath >/dev/null || git config core.hooksPath .githooks || true; okf init --git-config-only || true",
-    "test": "/bin/zsh -f scripts/test.zsh"
+    "test": "/bin/zsh -f scripts/test.zsh",
+    "zsh:version": "/bin/zsh -f test/zsh-version.test.zsh"
   },
   "dependencies": {
     "@changesets/cli": "3.0.3",
