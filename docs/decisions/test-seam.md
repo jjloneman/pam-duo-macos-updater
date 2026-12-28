@@ -14,9 +14,11 @@ tags:
   - sourcing
   - stubs
   - testing
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
-verified: { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T13:58:43Z" }
 sources:
   - id: entry-point
     resource: ../../bin/pam-duo-macos-updater
