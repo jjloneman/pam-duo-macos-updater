@@ -44,8 +44,8 @@ description:
   anywhere for free, while other authenticators need a typed code, a work
   account, or someone at the Mac.
 - [Why failmode must come before other settings](failmode-position.md) - Duo
-  stops at the first config line it can't read, so the helper will accept only
-  ikey, skey and host above failmode = secure.
+  stops at the first config line it can't read, so the helper accepts only ikey,
+  skey and host above failmode = secure.
 - [Why it builds from source](build-from-source.md) - The module and its OpenSSL
   are compiled from source with root-owned paths built in, because Homebrew's
   copies depend on files the user can write.

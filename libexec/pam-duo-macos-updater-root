@@ -4,9 +4,10 @@ setopt no_short_loops no_unset pipe_fail typeset_silent \
   warn_create_global warn_nested_var
 unset CDPATH
 
-# Use only the system's commands, as this is running as root.
+# Use only the system's commands, and plain grep, as this is running as root.
 path=(/usr/bin /bin /usr/sbin /sbin)
 hash -r
+unset GREP_OPTIONS
 
 # Swaps in a verified Duo PAM module as root, and restores the old one unless a
 # real Duo approval proves that sudo still works with the new one.
@@ -159,23 +160,36 @@ is_config_safe() {
   return 0
 }
 
-# Succeeds only if the Duo config sets `failmode = secure` exactly once,
-# printing why otherwise.
+# Succeeds only if Duo would read `failmode = secure`, byte by byte, as
+# docs/decisions/failmode-position.md says. Prints why not, but never a line.
 is_failmode_secure() {
-  local failmode_count
+  local secure_line='^failmode[[:space:]]*=[[:space:]]*secure[[:space:]]*$'
+  local count allowed_above='^((ikey|skey|host)[[:space:]]*=|[;#]|'
+  allowed_above+='(\[[0-9A-Za-z_]*\])?[[:space:]]*$)'
 
-  # Duo's default grants root when it can't be reached.
-  if ! grep -qE '^failmode[[:space:]]*=[[:space:]]*secure[[:space:]]*$' \
-    "${DUO_CONFIG}"; then
-    print -r -u2 -- "${DUO_CONFIG} must set failmode = secure"
+  # Duo adds an indented line to the one above, and can cut a long one in two.
+  # Grep returns 1 when there are none, and 2 when it can't tell.
+  LC_ALL=C grep -aqE '^[[:space:]]+[^[:space:]]|.{199}' "${DUO_CONFIG}"
+
+  if (($? != 1)); then
+    print -r -u2 -- "${DUO_CONFIG} needs unindented lines under 199 bytes"
+
+    return 1
+  fi
+
+  # Duo stops at a line it can't read, and its default grants root.
+  if ! LC_ALL=C grep -a -m 1 -vE "${allowed_above}" "${DUO_CONFIG}" \
+    | LC_ALL=C grep -aE "${secure_line}" > /dev/null; then
+    print -r -u2 -- "${DUO_CONFIG} must set failmode = secure, with only" \
+      "ikey, skey and host above it"
 
     return 1
   fi
 
   # A later line would override the one above, so it must be the only one.
-  failmode_count="$(grep -cE '^failmode[[:space:]]*=' "${DUO_CONFIG}")"
+  count="$(LC_ALL=C grep -acE '^failmode[[:space:]]*=' "${DUO_CONFIG}")"
 
-  if [[ "${failmode_count}" != 1 ]]; then
+  if [[ $? != 0 || "${count}" != 1 ]]; then
     print -r -u2 -- "${DUO_CONFIG} must set failmode exactly once"
 
     return 1
