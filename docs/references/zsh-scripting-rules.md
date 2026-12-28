@@ -12,8 +12,8 @@ tags:
   - shell
   - shellcheck
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
@@ -396,8 +396,8 @@ above, or says what it rests on.
 - **OKF frontmatter is present, and every record is listed in its `index.md`**
   (Inference, keeps the bundles usable).
 
-Two imported files are exempt from the style rules in `zsh-lint.config.zsh`,
-until issues 3 and 4 convert them. An exemption for a missing file fails lint
+The imported harness is exempt from the style rules in `zsh-lint.config.zsh`,
+until issue 4 converts it. An exemption for a missing file fails lint
 (Inference).
 
 Left to review, because a script can't judge them (Inference):

@@ -16,12 +16,13 @@ Cisco. See [README.md](README.md).
 
 ## 🗂️ Project layout
 
-- `bin/pam-duo-macos-updater`: the script the user runs, still imported code in
-  its earlier style, and `libexec/pam-duo-macos-updater-root`: the
-  self-contained helper root runs.
+- `bin/pam-duo-macos-updater`: the script the user runs, which only reads
+  options, runs one subcommand, holds the lock and cleans up, and
+  `libexec/pam-duo-macos-updater-root`: the self-contained helper root runs.
 - `lib/`: the modules that script loads, by name, so add a new one to its list.
-  Their paths, addresses, limits and security settings go only in
-  `lib/paths.zsh`, which tests replace.
+  Only the script defines `zshexit`, as a second one would replace it. Their
+  paths, addresses, limits and security settings go only in `lib/paths.zsh`,
+  which tests replace.
 - `zsh-lint.config.zsh`: how the shared linter checks this repo, and
   `scripts/lint/`: the rules only this repo has.
 - `scripts/hooks/`: what the git hooks source.
@@ -34,7 +35,7 @@ Cisco. See [README.md](README.md).
   stand-in module from `test/fixtures/module/`, and also checks the installed
   module where there is one.
 - `test/helpers.zsh`: shared assertions, `test/module_helpers.zsh`: a scratch
-  folder and stand-in settings for the `lib/` tests, and
+  folder, stand-in settings and refusals of real tools for the `lib/` tests, and
   `test/hook_helpers.zsh`: scratch repos and a stub pnpm for the hook tests,
   which stop the run rather than act outside their scratch folder.
 - `test/fixtures/lint/<rule>/bad*/` and `good*/`: small trees for each of this
@@ -114,9 +115,9 @@ with its evidence. Read it before writing or reviewing zsh.
 - **Before signalling a process in a test, wait for proof its trap is set,** not
   for an earlier marker or a fixed sleep. The harness once sent `HUP` while the
   helper's marker still read `pending`, so CI saw 129 rather than 4.
-- **Declare a `lib/` function's locals once, before any loop.** The script sets
-  only `pipe_fail` and `no_unset`, and without `typeset_silent` a `local`
-  repeated in a loop prints its value, which `$( )` then captures.
+- **Declare a function's locals once, before any loop.** Without
+  `typeset_silent`, which the standard header sets, a `local` repeated in a loop
+  prints its value, which `$( )` then captures.
 - **Quoting an `(f)` split turns no lines into one empty item,** as in
   `("${(@f)lines}")`, so a count of 1 can mean none.
 
@@ -149,8 +150,8 @@ lists every rule and setting.
 - **Grep-style checks can't fully parse zsh.** If a rule turns out too noisy to
   trust, move it to review and say so in the issue, rather than weakening
   others.
-- **The config's two exemptions are temporary,** for imported code that issues 3
-  and 4 convert. `zsh -n`, `helper_sources_nothing`, comment width and the
+- **The config's one exemption is temporary,** for the imported harness, which
+  issue 4 converts. `zsh -n`, `helper_sources_nothing`, comment width and the
   formatter still apply. Never exempt new code.
 - **The hooks need `pnpm install` in each worktree.** `pre-commit` also refuses
   when the staged `package.json` pins another version of the linter than the one

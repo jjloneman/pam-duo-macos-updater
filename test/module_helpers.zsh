@@ -6,6 +6,10 @@
 # - It never sources `lib/paths.zsh`, which `use_test_settings` replaces, so no
 #   real path can be reached. With no_unset, a setting missing here stops the
 #   test.
+#
+# - The tools that could reach root, launchd or the network, or start a build,
+#   are refused here, so a test that forgets a stand-in fails instead of running
+#   the real one. A test replaces the ones it needs after sourcing this.
 
 # Dates print the same wherever the tests run.
 typeset -gx TZ=UTC
@@ -13,6 +17,9 @@ typeset -gx TZ=UTC
 # What the last `call` printed, on stdout and stderr, and returned.
 typeset -g CALL_OUTPUT=""
 typeset -gi CALL_STATUS=0
+
+# The stand-ins that fail, by name, for those that ask `succeeds`.
+typeset -ga FAILING=()
 
 # The time the stand-in clock shows: 2026-12-23, 04:26:40 UTC.
 typeset -gi FAKE_NOW=1798000000
@@ -37,6 +44,20 @@ call() {
   return 0
 }
 
+# Refuses to compile, until a test replaces it.
+cc() {
+  refuse_real_tool cc
+
+  return "$?"
+}
+
+# Refuses to use the network, until a test replaces it.
+curl() {
+  refuse_real_tool curl
+
+  return "$?"
+}
+
 # Checks that a function refuses to run with no arguments.
 expect_needs_arguments() {
   if ((${#} != 1)); then
@@ -50,6 +71,20 @@ expect_needs_arguments() {
   expect_contains "${1}'s message" "${1} needs" "${CALL_OUTPUT}"
 
   return 0
+}
+
+# Refuses to touch launchd, until a test replaces it.
+launchctl() {
+  refuse_real_tool launchctl
+
+  return "$?"
+}
+
+# Refuses to build, until a test replaces it.
+make() {
+  refuse_real_tool make
+
+  return "$?"
 }
 
 # Replaces the scratch folder with an empty one, and points the settings at it.
@@ -74,9 +109,17 @@ make_sandbox() {
     exit 1
   fi
 
+  typeset -ga FAILING=()
   use_test_settings
 
   return 0
+}
+
+# Prints what the stand-ins recorded, one call a line.
+read_calls() {
+  read_if_present "${SANDBOX}/calls"
+
+  return "$?"
 }
 
 # Prints a file, or nothing if it isn't there.
@@ -92,6 +135,21 @@ read_if_present() {
   fi
 
   return 0
+}
+
+# Records that a stand-in was called, in a file, as many run in `$( )` or in the
+# background.
+record_call() {
+  print -r -- "$*" >> "${SANDBOX}/calls"
+
+  return "$?"
+}
+
+# Fails for a tool no test replaced, with a status none of the modules return.
+refuse_real_tool() {
+  print -r -- "a module test must not run the real ${1:-tool}" >&2
+
+  return 97
 }
 
 # Removes the scratch folder, if there is one.
@@ -128,29 +186,91 @@ run_module_tests() {
   return "$?"
 }
 
-# Sets what the modules read from `lib/paths.zsh`, all inside the sandbox.
-use_test_settings() {
-  typeset -g ALERT_TIMEOUT_SECONDS=11
-  typeset -g CLEAN_PATH="/usr/bin:/bin"
-  typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
+# Succeeds unless the test named this stand-in in FAILING.
+succeeds() {
+  if [[ -n ${FAILING[(re)${1}]:-} ]]; then
+    return 1
+  fi
+
+  return 0
+}
+
+# Refuses to become root, until a test replaces it.
+sudo() {
+  refuse_real_tool sudo
+
+  return "$?"
+}
+
+# Sets the addresses, versions and names.
+use_test_addresses() {
+  typeset -g AGENT_LABEL="test.agent"
+  typeset -g DOMAIN="gui/test"
   typeset -g DUO_CHECKSUMS_URL="https://duo.test/checksums"
+  typeset -g DUO_DOWNLOAD_URL="https://duo.test/download"
   typeset -g DUO_RELEASES_URL="https://duo.test/releases"
-  typeset -g LOOKUP_TIMEOUT_SECONDS=22
-  typeset -g MORATORIUM_DAYS=7
-  typeset -g NETWORK_RETRIES=2
   typeset -g NTFY_URL="https://ntfy.test"
+  typeset -g OPENSSL_DOWNLOAD_URL="https://openssl.test/download"
   typeset -g OPENSSL_RELEASES_URL="https://openssl.test/releases"
   typeset -g OPENSSL_SERIES="3.5"
   typeset -g OPENSSL_SUPPORT_ENDS="2030-04-08"
+  typeset -g USER_PATHS_PATTERN="/opt/homebrew|/Users/"
+
+  return 0
+}
+
+# Sets the limits.
+use_test_limits() {
+  typeset -g ALERT_TIMEOUT_SECONDS=11
+  typeset -g CHECK_HOUR=6
+  typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
+  typeset -g KEPT_BUILD_LOGS=2
+  typeset -g LOOKUP_TIMEOUT_SECONDS=22
+  typeset -g MIN_FREE_GB=4
+  typeset -g MORATORIUM_DAYS=7
+  typeset -g NETWORK_RETRIES=2
   typeset -g OPENSSL_SUPPORT_WARNING_DAYS=180
-  typeset -g PAM_MODULE_PATH="${SANDBOX}/pam_duo.so"
+  typeset -g REALERT_FAILURE_SECONDS=50
   typeset -g REALERT_SECONDS=100
   typeset -g RELEASES_PER_PAGE=50
   typeset -g SHOWN_BUILD_LOG_LINES=20
+  typeset -g SHOWN_CHECK_LOG_LINES=5
   typeset -g SHOWN_INSTALL_LOG_LINES=5
+  typeset -g STALE_CHECK_SECONDS=1000
+  typeset -g SWAP_WAIT_SECONDS=3
+
+  return 0
+}
+
+# Sets the paths, which are inside the sandbox unless a module only prints them.
+use_test_paths() {
+  typeset -g AGENT_PLIST="${SANDBOX}/agent.plist"
+  typeset -g BUILD_LOCK_FILE="${SANDBOX}/state/lock"
+  typeset -g CLEAN_PATH="/usr/bin:/bin"
+  typeset -g CONFIRMED_FLAG="${SANDBOX}/confirmed"
+  typeset -g DUO_CONFIG_DIRECTORY="/test/duo"
+  typeset -g DUO_PREFIX="/test/prefix"
+  typeset -g HELPER_OWNER_MODE="root:755"
+  typeset -g HELPER_PATH="${SANDBOX}/libexec/helper"
+  typeset -g HELPER_SOURCE="${SANDBOX}/repo-helper"
+  typeset -g LOG_DIR="${SANDBOX}/logs"
+  typeset -g OPENSSL_DIRECTORY="/test/duo/ssl"
+  typeset -g OPENSSL_PREFIX="/test/openssl"
+  typeset -g PAM_DIRECTORY="/test/pam"
+  typeset -g PAM_MODULE_PATH="${SANDBOX}/pam_duo.so"
   typeset -g STATE_DIR="${SANDBOX}/state"
   typeset -g SWAPPED_FLAG="${SANDBOX}/swapped"
   typeset -g TOPIC_FILE="${SANDBOX}/topic"
+
+  return 0
+}
+
+# Sets what the modules read from `lib/paths.zsh`, none of it naming anything
+# real.
+use_test_settings() {
+  use_test_addresses
+  use_test_limits
+  use_test_paths
 
   return 0
 }

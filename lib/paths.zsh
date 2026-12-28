@@ -6,11 +6,14 @@
 # - The script keeps a few of its own, such as its PATH, so a sandbox copy of it
 #   patches those too. docs/decisions/test-seam.md lists them.
 #
-# - The root-owned helper sources nothing, so it repeats the module's path and
-#   the markers. A test checks that they match.
+# - The root-owned helper sources nothing, so it repeats the module's path, the
+#   markers and OpenSSL's folder. A test checks that they match.
 
 # The launchd job, which runs at CHECK_HOUR.
 typeset -gr AGENT_LABEL="io.github.jjloneman.pam-duo-macos-updater-check"
+
+# Where launchd reads that job's settings.
+typeset -gr AGENT_PLIST="${HOME}/Library/LaunchAgents/${AGENT_LABEL}.plist"
 
 # Give up on sending an alert after this long, as it's one small request.
 typeset -gri ALERT_TIMEOUT_SECONDS=30
@@ -33,8 +36,14 @@ typeset -gri DOWNLOAD_TIMEOUT_SECONDS=600
 # Where Duo publishes each tarball's checksum.
 typeset -gr DUO_CHECKSUMS_URL="https://duo.com/docs/checksums"
 
+# Where Duo's module reads its config, which only root can write.
+typeset -gr DUO_CONFIG_DIRECTORY="/etc/duo"
+
 # Where Duo publishes each tarball.
 typeset -gr DUO_DOWNLOAD_URL="https://dl.duosecurity.com"
+
+# Where Duo's build would install everything but the module.
+typeset -gr DUO_PREFIX="/usr/local"
 
 # Duo's repo on GitHub, which has its release dates.
 typeset -gr DUO_REPO_URL="https://api.github.com/repos/duosecurity/duo_unix"
@@ -43,6 +52,10 @@ typeset -gr DUO_REPO_URL="https://api.github.com/repos/duosecurity/duo_unix"
 #
 # Order: it's built from DUO_REPO_URL.
 typeset -gr DUO_RELEASES_URL="${DUO_REPO_URL}/releases"
+
+# The owner and mode the helper and its folder must have, so that only root can
+# change what root runs.
+typeset -gr HELPER_OWNER_MODE="root:755"
 
 # The root-owned helper that sudo runs.
 typeset -gr HELPER_PATH="/usr/local/libexec/pam-duo-macos-updater-root"
@@ -71,6 +84,13 @@ typeset -gri NETWORK_RETRIES=3
 # The public server that alerts go through.
 typeset -gr NTFY_URL="https://ntfy.sh"
 
+# Where the module's OpenSSL reads its config, which only root can write.
+typeset -gr OPENSSL_DIRECTORY="/etc/duo/ssl"
+
+# Where the module's OpenSSL is built to live, though only its libraries are
+# used, linked into the module.
+typeset -gr OPENSSL_PREFIX="/usr/local/duo-openssl"
+
 # OpenSSL's repo on GitHub, whose release data includes each checksum.
 typeset -gr OPENSSL_REPO_URL="https://api.github.com/repos/openssl/openssl"
 
@@ -96,6 +116,9 @@ typeset -gr OPENSSL_SUPPORT_ENDS="2030-04-08"
 
 # Warn this long before OPENSSL_SUPPORT_ENDS.
 typeset -gri OPENSSL_SUPPORT_WARNING_DAYS=180
+
+# Where Duo's build would install the module.
+typeset -gr PAM_DIRECTORY="/usr/local/lib/pam"
 
 # The installed module.
 typeset -gr PAM_MODULE_PATH="/usr/local/lib/pam/pam_duo.so"
@@ -123,6 +146,9 @@ typeset -gri RELEASES_PER_PAGE=100
 # Show this much of a build's log when a step fails, to fit a compiler error.
 typeset -gri SHOWN_BUILD_LOG_LINES=20
 
+# Show this much of the daily job's log, as a quiet run adds only two lines.
+typeset -gri SHOWN_CHECK_LOG_LINES=5
+
 # Show this much of an install's log when it fails, as the helper says little.
 typeset -gri SHOWN_INSTALL_LOG_LINES=5
 
@@ -136,9 +162,25 @@ typeset -gr STALE_CHECK_SECONDS
 # Where the script keeps what it remembers, and builds.
 typeset -gr STATE_DIR="${HOME}/.local/state/pam-duo-macos-updater"
 
+# The lock that keeps two builds from running at once.
+#
+# - Nothing may delete it, or open it again while it's held, as either one lets
+#   a second run take the lock.
+#
+# Order: it's built from STATE_DIR.
+typeset -gr BUILD_LOCK_FILE="${STATE_DIR}/lock"
+
+# Wait this long for the helper to swap the module before checking on it.
+typeset -gri SWAP_WAIT_SECONDS=30
+
 # Root-only marker that a swap is under way; anyone can see it.
 typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"
 
 # The ntfy topic, one line. Required: without it, alerts would silently go
 # nowhere.
 typeset -gr TOPIC_FILE="${HOME}/.config/pam-duo-macos-updater/ntfy-topic"
+
+# Text in a module that shows a path this user could write, as a grep -E
+# pattern.
+typeset -gr USER_PATHS_PATTERN="/opt/homebrew|/Users/|duo-build|Cellar|\
+/usr/local/Homebrew"

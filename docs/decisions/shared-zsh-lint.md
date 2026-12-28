@@ -15,8 +15,8 @@ tags:
   - pre-commit
   - pre-push
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
 verified: { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
 ---
 
@@ -48,9 +48,9 @@ owner's public repo of shared tooling, as the npm package
   sources.
   - **Rejected: JSON.** Zsh can't parse it, and the hooks' pinned `PATH` has no
     Node.
-- **The two imported files are exempt in the config,** each naming the issue
-  that removes it. They still get `zsh_syntax`, `helper_sources_nothing` and
-  `comment_width`.
+- **The imported harness is exempt in the config,** which names the issue that
+  ends it. It still gets `zsh_syntax`, `helper_sources_nothing` and
+  `comment_width`. The imported script was exempt too, until [#19] converted it.
   - **Rejected: keep `scripts/lint-legacy.txt`.** It would need code here to
     turn the list into exemptions, written only to be deleted.
 - **The git hooks run this checkout's installed linter** on an export of what's
@@ -107,4 +107,5 @@ owner's public repo of shared tooling, as the npm package
 
 - **A Renovate bump of the package,** which hasn't happened yet.
 
+[#19]: https://github.com/jjloneman/pam-duo-macos-updater/issues/19
 [#68]: https://github.com/jjloneman/pam-duo-macos-updater/issues/68
