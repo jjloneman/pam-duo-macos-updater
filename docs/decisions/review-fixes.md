@@ -14,10 +14,11 @@ tags:
   - testing
   - zsh
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T20:56:57Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T18:30:44Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T18:52:25Z" }
 ---
 
 # Fixes found in review
@@ -93,7 +94,7 @@ sandbox rows by the harness.
 | Coverage had its own copy of lint's statement scanner                                                                                                                                    | It uses `load_views` from `scripts/lint/scan.zsh`, and joins lines ending in a pipe or `&&` itself, so lint's findings keep their own lines |
 | The launchd plist put the repo's path into XML unescaped, so `&` or `<` in a folder broke it                                                                                             | `write_plist` escapes both paths                                                                                                            |
 | An interrupted test run left its test files running, as background jobs in a script ignore SIGINT                                                                                        | `scripts/test.zsh` stops each file's whole process tree on INT or TERM, which `test/runner.test.zsh` checks                                 |
-| The runner printed a file's stdout and stderr as two blocks                                                                                                                              | Each file has one log, with stderr copied to it through multios                                                                             |
+| The runner printed a file's stdout and stderr as two blocks                                                                                                                              | Each file has one log, which its stdout and stderr both go to directly, as [issue 74's section](#found-in-issue-74) says                    |
 | A `(pattern)` case line counted as a statement                                                                                                                                           | Inside a case block, a `(word)` line with nothing after it but `;;` is structure, and elsewhere it's a subshell                             |
 | Coverage would insert zsh into a non-zsh script under `bin/` or `libexec/`                                                                                                               | Only `lib/*.zsh` and files with a zsh shebang are traced                                                                                    |
 | Two harness runs at once shared one fixed sandbox and cleared each other's                                                                                                               | The harness makes its own with `mktemp`, and removes it on exit                                                                             |
@@ -140,16 +141,43 @@ failed although `pnpm check` passed.
 
 Planning the switch to the shared linter found these.
 
-| What failed                                                                                                                                                                            | What prevents it now                                         | Verified by                                                                                            |
-| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
-| `scripts/coverage.zsh` and four test files trapped only `EXIT`, and `scripts/test.zsh` and `test/lint.test.zsh` had no `HUP`, so a closed terminal could leave their temporary folders | Each traps `HUP`, `INT` and `TERM` too, and exits            | `test/runner.test.zsh` for the runner, and a probe that signals each of the others (tested 2026-12-27) |
-| A stopped test run left a `warnings.XXXXXX` file, as each test file's job is killed before its own `rm`                                                                                | The file is made in the log folder, which the runner removes | `test/runner.test.zsh`                                                                                 |
+| What failed                                                                                                                                                                            | What prevents it now                                                              | Verified by                                                                                            |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------- |
+| `scripts/coverage.zsh` and four test files trapped only `EXIT`, and `scripts/test.zsh` and `test/lint.test.zsh` had no `HUP`, so a closed terminal could leave their temporary folders | Each traps `HUP`, `INT` and `TERM` too, and exits                                 | `test/runner.test.zsh` for the runner, and a probe that signals each of the others (tested 2026-12-27) |
+| A stopped test run left a `warnings.XXXXXX` file, as each test file's job is killed before its own `rm`                                                                                | The runner makes no such file since issue 74, only a log folder, which it removes | `test/runner.test.zsh`                                                                                 |
 
 - **A lint rule for the traps is planned** in the shared linter, in
   [jj-kit#294].
 - **The imported harness still traps only `EXIT`,** so a stopped run leaves its
   sandbox folder (tested 2026-12-27). It keeps its old style until issue 4
   splits it.
+
+## Found in issue 74
+
+A check in `test/coverage.test.zsh` failed at random, because the runner
+sometimes passed a test file that had printed a scope warning.
+
+| What failed                                                                                                                                                                                                    | What prevents it now                                                                                                                    | Verified by                                                                                                                 |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| The runner sent stderr to a warnings file and to the log with two redirects, which zsh's `multios` option copies in a process the shell doesn't wait for, so it could read the file before the warning arrived | The runner searches the one log that stdout and stderr both go to directly, with no copy                                                | With 40 busy loops running, the two redirects missed the warning in 18 of 300 runs, and one log in none (tested 2026-12-28) |
+| The same copy put stdout and stderr lines out of order                                                                                                                                                         | The same                                                                                                                                | `test/runner.test.zsh` writes 10 pairs of lines and expects their exact order, which fails if the copy returns              |
+| A test file whose log couldn't be read or printed passed, and its output was lost                                                                                                                              | The runner fails it, and prints with `cat`, as zsh's `print` returns 0 when stdout is closed and nothing is written (tested 2026-12-28) | `test/runner.test.zsh`                                                                                                      |
+
+- **The runner searches everything a test prints,** the owner's choice on
+  2026-12-28. A test that prints a warning's words on stdout therefore fails
+  too, as one log can't tell the two apart. None did when this was chosen.
+- **Rejected: keep stderr in a file of its own, and print it after stdout.**
+  Only real error output could then fail a test, and it missed no warning in 300
+  runs. But every error line would be printed after all the normal ones, away
+  from what caused it, which is the "two blocks" fault listed under issue 2.
+- **Rejected: keep copying stderr, but wait for the copy to end.** It also
+  missed no warning in 300 runs, and only error output could fail a test. But
+  lines were in order in just 1 of those runs, and a test that left something
+  running held up the whole run until that ended, 4 seconds in the trial.
+- **Rejected: sleep before reading the file.** It would only make the miss
+  rarer.
+- **No lint rule added:** `scripts/test.zsh` was the only file with two
+  redirects of one output, and the order check fails if they come back there.
 
 ## Why
 

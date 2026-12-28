@@ -36,7 +36,10 @@ collect_test_files() {
     index=$((index + 1))
     wait "${TEST_PIDS[index]}"
     test_status="$?"
-    cat -- "${TEST_LOG_DIR}/${index}.log"
+
+    if ! print_test_log "${test_file:t}" "${TEST_LOG_DIR}/${index}.log"; then
+      test_status=1
+    fi
 
     if ((test_status != 0)); then
       print -r -- "${test_file:t} failed" >&2
@@ -73,45 +76,57 @@ list_process_tree() {
   return 0
 }
 
-# Runs one test file, failing it if it prints a scope warning.
+# Prints an ended test file's log, and fails if it holds a scope warning.
+#
+# - It takes the test file's name and its log. A log that can't be read or
+#   printed fails too, as nobody would see what it said.
 #
 # - warn_create_global and warn_nested_var only warn, so a test could pass
 #   while printing them, as one did.
 #
-# - This sees only the test file's own stderr. The hook tests record warnings
-#   from the hooks they run themselves, through test/hook_helpers.zsh.
+# - The log holds only what the test file prints. The hook tests record
+#   warnings from the hooks they run themselves, through
+#   test/hook_helpers.zsh.
 #
-# - multios sends stderr both to the warnings file and to stdout, the file's
-#   one log. The copy runs through a pipe, so stdout and stderr lines can land
-#   slightly out of order.
-#
-# - The warnings file goes in the log folder, which the runner removes, as a
-#   stopped test file never reaches its own `rm`.
-run_test_file() {
-  local warnings_file warnings_text
-  local -i test_status
+# - The log can't tell stdout from stderr, so a test that prints a warning's
+#   words on stdout fails too.
+print_test_log() {
+  if ((${#} != 2)); then
+    print -r -- "print_test_log needs a test file's name and its log" >&2
 
-  if ! warnings_file="$(mktemp "${TEST_LOG_DIR}/warnings.XXXXXX")"; then
-    print -r -- "could not make a temporary file" >&2
+    return 2
+  fi
+
+  local log_text
+
+  if ! log_text="$(< "${2}")"; then
+    print -r -- "could not read the output of ${1}" >&2
 
     return 1
   fi
 
-  /bin/zsh -f "${1}" 2> "${warnings_file}" 2>&1
-  test_status="$?"
-  warnings_text="$(< "${warnings_file}")"
-  rm -f -- "${warnings_file}"
-
-  if [[ ${warnings_text} == *(created globally|set in enclosing scope)* ]]; then
-    print -r -- "${1:t} printed a zsh warning" >&2
+  # Not `print`, which returns 0 when stdout is closed and nothing is written.
+  if ! cat -- "${2}"; then
+    print -r -- "could not print the output of ${1}" >&2
 
     return 1
   fi
 
-  return "${test_status}"
+  if [[ ${log_text} == *(created globally|set in enclosing scope)* ]]; then
+    print -r -- "${1} printed a zsh warning" >&2
+
+    return 1
+  fi
+
+  return 0
 }
 
 # Starts each test file in the background, keeping its output in a log.
+#
+# - Never copy stderr to a second file with another redirect. zsh's multios
+#   does that in a process the shell doesn't wait for, so the runner once
+#   missed warnings by reading that file too early, and printed lines out of
+#   order.
 #
 # - A background job in a script starts with INT and QUIT ignored, which every
 #   process it runs would inherit, so a test's signals would act differently
@@ -132,7 +147,7 @@ start_test_files() {
     index=$((index + 1))
     {
       trap - INT QUIT
-      run_test_file "${test_file}"
+      /bin/zsh -f "${test_file}"
     } > "${log_dir}/${index}.log" 2>&1 &
 
     typeset -ga TEST_PIDS=("${TEST_PIDS[@]}" "$!")
