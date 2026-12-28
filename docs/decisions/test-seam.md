@@ -1,0 +1,124 @@
+---
+type: Decision
+title: "How tests load a module"
+description:
+  "A test sources a module from lib directly and defines stand-ins for whatever
+  it calls, and one file holds every setting the modules use, for tests to
+  replace."
+tags:
+  - coverage
+  - lib
+  - modules
+  - paths
+  - sandbox
+  - sourcing
+  - stubs
+  - testing
+status: stable
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T10:25:27Z" }
+verified: { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
+sources:
+  - id: entry-point
+    resource: ../../bin/pam-duo-macos-updater
+    title: The script, which loads the modules
+  - id: module-helpers
+    resource: ../../test/module_helpers.zsh
+    title: What the module tests share
+  - id: paths
+    resource: ../../lib/paths.zsh
+    title: The settings
+---
+
+# How tests load a module
+
+`bin/pam-duo-macos-updater` was one file, so a test could only run a patched
+copy of all of it. [#18] moved its support functions into `lib/`, and [#19]
+moves the rest. This is how tests reach them without touching a real module,
+helper or phone.
+
+## Decision
+
+- **A module's test sources that module itself,** from `lib/`, and runs its
+  functions in its own shell.
+  - It defines a stand-in function for each thing the module calls from another
+    module or outside, such as `alert`, `curl` or `date`. A function wins over a
+    command of the same name.
+  - It sources `durations` and `logging` as they are, since neither reaches
+    anything real.
+  - **Rejected: run the whole script for every test.** It would show each
+    message as a user sees it, but most failures can't be caused from outside,
+    and the imported harness, which does this, ran 63% of the script's lines
+    (Tested 2026-12-28).
+  - **Rejected: put fake commands first on `PATH`.** The harness does this too.
+    The script sets its own `PATH`, so each copy has to have that line patched,
+    and a missed patch runs the real command.
+- **`lib/paths.zsh` holds every path, address, limit and security setting the
+  modules use,** so a test replaces them in one place.[^paths]
+  - A module's test never sources it. `test/module_helpers.zsh` sets the same
+    names to a scratch folder, and one it leaves out stops the test, as an unset
+    variable is an error.[^module-helpers]
+  - A sandbox copy of the whole script gets a changed `lib/paths.zsh`, and
+    changes to the script too, which the recipe below lists.
+  - **Rejected: environment variables for the paths.** Tests would need no copy,
+    but anything able to set the script's environment could then point it at
+    another module or helper. The signed-off
+    [helper record](root-owned-helper.md) rules them out.
+- **The script loads its modules by name,** from the `lib/` beside its own real
+  path, and stops if one doesn't load.[^entry-point]
+  - **Rejected: load every file in `lib/`.** A new module would need no list,
+    but a missing one would go unnoticed until something called it, and a stray
+    file would run.
+  - A test removes each file in `lib/` in turn and checks that the script stops,
+    so a module can't be left out of the list.
+- **The three settings the root-owned helper repeats,** the module's path and
+  the two markers, are compared by a test, as the helper sources nothing.
+
+## Rules for a module's test
+
+- **Source each module once, at the top of the file.**
+  - Inside a function, the line `pnpm coverage` adds to each module warns about
+    scope, which fails the run.
+  - A second time, zsh stops at the first read-only constant (both Tested
+    2026-12-28).
+- **Define stand-ins after sourcing,** so a module can't replace one.
+- **Check globals after calling a function directly,** as `call` in
+  `test/module_helpers.zsh` does. `$( )` runs it in another shell, which loses
+  them, `last_error` included.
+
+## Consequences
+
+- **Tests run modules under stricter options than the script does.** The script
+  sets only `pipe_fail` and `no_unset`, as its own code hasn't been converted,
+  so a mistake can pass a module's test and still be wrong in the script.
+  - A `local` repeated in a loop prints its value there, and `$( )` captures it.
+  - The imported harness still runs the modules inside the script. [#19] gives
+    the script the standard options.
+- **A script copied without `lib/` stops working.** A link to it works.
+- **The probes in issues filed before the move need changing:** they patch
+  `readonly` lines in the script, which now stops when it finds no `lib/`.
+  1. Copy `bin/` and `lib/` side by side into the sandbox.
+  2. Patch the settings in the copy's `lib/paths.zsh`, whose lines start with
+     `typeset -gr`.
+  3. Patch the copy of the script as the imported harness's `setup` does. Its
+     `path=` line comes first, as fake commands on `PATH` are otherwise skipped
+     and the real `sudo`, `curl` and `launchctl` run. The other two are the
+     helper's expected owner and the checks for a terminal.
+  4. Check that every patch took, and stop if one didn't.
+  5. Keep the functions-only copy of the script in the sandbox's `bin/`.
+  6. Use the new names: `is_series_ending` for `series_ending`, and
+     `is_update_ready` for `update_ready`.
+
+## Not verified
+
+- **The launchd job finding `lib/`.** Loading through a link, from another
+  folder and from a path with spaces is Tested (2026-12-28), but no job has run
+  it since the move.
+
+[^entry-point]: The script, which loads the modules.
+
+[^module-helpers]: What the module tests share.
+
+[^paths]: The settings.
+
+[#18]: https://github.com/jjloneman/pam-duo-macos-updater/issues/18
+[#19]: https://github.com/jjloneman/pam-duo-macos-updater/issues/19

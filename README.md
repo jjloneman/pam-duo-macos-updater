@@ -162,16 +162,16 @@ This describes the imported code. It isn't ready for anyone to install yet.
 
 ## 🗂️ Where it keeps things
 
-| What                     | Where                                                            |
-| :----------------------- | :--------------------------------------------------------------- |
-| The script               | `bin/pam-duo-macos-updater`, run from this repo                  |
-| The root-owned helper    | `/usr/local/libexec/pam-duo-macos-updater-root`                  |
-| The module it updates    | `/usr/local/lib/pam/pam_duo.so`                                  |
-| State and alert markers  | `~/.local/state/pam-duo-macos-updater/`                          |
-| Logs                     | `~/Library/Logs/pam-duo-macos-updater/`                          |
-| The ntfy topic, one line | `~/.config/pam-duo-macos-updater/ntfy-topic`                     |
-| The daily launchd job    | `io.github.jjloneman.pam-duo-macos-updater-check`                |
-| Install markers and lock | `/var/run/pam-duo-macos-updater-*`, `pam-duo-macos-updater.lock` |
+| What                     | Where                                                             |
+| :----------------------- | :---------------------------------------------------------------- |
+| The script               | `bin/pam-duo-macos-updater`, which needs `lib/`: link, don't copy |
+| The root-owned helper    | `/usr/local/libexec/pam-duo-macos-updater-root`                   |
+| The module it updates    | `/usr/local/lib/pam/pam_duo.so`                                   |
+| State and alert markers  | `~/.local/state/pam-duo-macos-updater/`                           |
+| Logs                     | `~/Library/Logs/pam-duo-macos-updater/`                           |
+| The ntfy topic, one line | `~/.config/pam-duo-macos-updater/ntfy-topic`                      |
+| The daily launchd job    | `io.github.jjloneman.pam-duo-macos-updater-check`                 |
+| Install markers and lock | `/var/run/pam-duo-macos-updater-*`, `pam-duo-macos-updater.lock`  |
 
 - **The topic is required:** without it, the daily check fails once it has
   something to send, but not before. Keep it out of anything public, since

@@ -1,0 +1,210 @@
+#!/bin/zsh -f
+emulate -R zsh
+setopt no_short_loops no_unset pipe_fail typeset_silent \
+  warn_create_global warn_nested_var
+unset CDPATH
+path=(/usr/bin /bin /usr/sbin /sbin)
+hash -r
+
+# Proves the settings hold the values a person signed off, and can't be changed
+# from outside.
+#
+# - Each load runs in a shell of its own, as the settings are read-only.
+
+# Each setting that's the same on every Mac, and its value.
+#
+# - Changing one is a decision, so it has to be changed here too.
+typeset -grA FIXED_SETTINGS=(
+  AGENT_LABEL "io.github.jjloneman.pam-duo-macos-updater-check"
+  ALERT_TIMEOUT_SECONDS 30
+  CHECK_HOUR 10
+  CLEAN_PATH "/usr/bin:/bin:/usr/sbin:/sbin"
+  CONFIRMED_FLAG "/var/run/pam-duo-macos-updater-confirmed"
+  DOWNLOAD_TIMEOUT_SECONDS 600
+  DUO_CHECKSUMS_URL "https://duo.com/docs/checksums"
+  DUO_DOWNLOAD_URL "https://dl.duosecurity.com"
+  DUO_RELEASES_URL "https://api.github.com/repos/duosecurity/duo_unix/releases"
+  DUO_REPO_URL "https://api.github.com/repos/duosecurity/duo_unix"
+  HELPER_PATH "/usr/local/libexec/pam-duo-macos-updater-root"
+  KEPT_BUILD_LOGS 5
+  LOOKUP_TIMEOUT_SECONDS 60
+  MIN_FREE_GB 2
+  MORATORIUM_DAYS 7
+  NETWORK_RETRIES 3
+  NTFY_URL "https://ntfy.sh"
+  OPENSSL_DOWNLOAD_URL
+  "https://github.com/openssl/openssl/releases/download"
+  OPENSSL_RELEASES_URL "https://api.github.com/repos/openssl/openssl/releases"
+  OPENSSL_REPO_URL "https://api.github.com/repos/openssl/openssl"
+  OPENSSL_SERIES 3.5
+  OPENSSL_SITE_URL "https://github.com/openssl/openssl"
+  OPENSSL_SUPPORT_ENDS 2030-04-08
+  OPENSSL_SUPPORT_WARNING_DAYS 180
+  PAM_MODULE_PATH "/usr/local/lib/pam/pam_duo.so"
+  REALERT_FAILURE_SECONDS 72000
+  REALERT_SECONDS 604800
+  RELEASES_PER_PAGE 100
+  SHOWN_BUILD_LOG_LINES 20
+  SHOWN_INSTALL_LOG_LINES 5
+  STALE_CHECK_SECONDS 259200
+  SWAPPED_FLAG "/var/run/pam-duo-macos-updater-swapped"
+)
+
+# The helper, which repeats three of the paths.
+typeset -gr HELPER_FILE="${0:A:h:h}/libexec/pam-duo-macos-updater-root"
+
+typeset -gr LIB_DIR="${0:A:h:h}/lib"
+
+# The settings that depend on where the home folder and repo are, or the user.
+typeset -gra PLACED_SETTINGS=(DOMAIN HELPER_SOURCE LOG_DIR STATE_DIR TOPIC_FILE)
+
+source "${0:A:h}/helpers.zsh"
+source "${0:A:h}/module_helpers.zsh"
+
+# Lists every setting's name, one a line.
+list_setting_names() {
+  sed -nE 's/^typeset -gri? ([A-Z_]+)(=.*)?$/\1/p' "${LIB_DIR}/paths.zsh"
+
+  return "$?"
+}
+
+# Loads the settings with a stand-in home, then runs the code given.
+#
+# - The folder is passed as an argument, so any character in it is safe.
+load_and_run() {
+  if ((${#} != 1)); then
+    print -r -- "load_and_run needs code to run" >&2
+
+    return 2
+  fi
+
+  HOME="${SANDBOX}/home" /bin/zsh -fc "source \"\${1}/durations.zsh\"
+    source \"\${1}/paths.zsh\"
+    ${1}" load_and_run "${LIB_DIR}"
+
+  return "$?"
+}
+
+# Prints the line that sets a name, without how it's declared.
+read_setting() {
+  if ((${#} != 2)); then
+    print -r -- "read_setting needs a name and a file" >&2
+
+    return 2
+  fi
+
+  sed -nE "s/^typeset -gr (${1}=)/\\1/p" "${2}"
+
+  return "$?"
+}
+
+# Tests that a setting that can't be worked out stops the load.
+test_failed_load() {
+  local failing_word
+
+  describe "lib/paths.zsh, when a duration can't be worked out"
+  test_case "stops partway, for each duration"
+
+  for failing_word in hours=20 days=7 days=3; do
+    # When - loading it with a to_seconds that fails for one
+    call /bin/zsh -fc "to_seconds() { [[ \${1} != '${failing_word}' ]]; }
+      source \"\${1}/paths.zsh\"" test_failed_load "${LIB_DIR}"
+
+    # Then - the load fails, so the script can stop
+    expect_equal "${failing_word}" "1" "${CALL_STATUS}"
+  done
+
+  return 0
+}
+
+# Tests that the helper's own copies match.
+test_helper_copies() {
+  local setting_name
+
+  describe "lib/paths.zsh and the helper"
+  test_case "name the same module and markers"
+
+  for setting_name in CONFIRMED_FLAG PAM_MODULE_PATH SWAPPED_FLAG; do
+    # When - reading the line that sets it here
+    call read_setting "${setting_name}" "${LIB_DIR}/paths.zsh"
+
+    # Then - it has a value, and the helper's line is the same
+    expect_contains "${setting_name}" "${setting_name}=\"/" "${CALL_OUTPUT}"
+    expect_equal "${setting_name} in the helper" "${CALL_OUTPUT}" \
+      "$(read_setting "${setting_name}" "${HELPER_FILE}")"
+  done
+
+  return 0
+}
+
+# Tests the values, and that nothing outside changes them.
+test_settings() {
+  local setting_name
+  local -a checked_names=("${(@k)FIXED_SETTINGS}" "${PLACED_SETTINGS[@]}")
+
+  describe "lib/paths.zsh"
+  test_case "holds the values a person chose"
+
+  # When/Then - every setting is one of those checked here
+  expect_equal "names" "${(F)${(@o)checked_names}}" \
+    "$(list_setting_names | sort)"
+
+  for setting_name in "${(@k)FIXED_SETTINGS}"; do
+    # When - loading it, and printing one
+    call load_and_run "print -r -- \"\${${setting_name}}\""
+
+    # Then - it's as decided
+    expect_equal "${setting_name}" "${FIXED_SETTINGS[${setting_name}]}" \
+      "${CALL_OUTPUT}"
+  done
+
+  test_case "finds the helper beside it, and keeps the rest in the home folder"
+
+  # When - loading it with a stand-in home
+  call load_and_run 'print -rl -- "${HELPER_SOURCE}" "${LOG_DIR}" \
+    "${STATE_DIR}" "${TOPIC_FILE}" "${DOMAIN}"'
+
+  # Then - the helper is this repo's, and the others follow the home folder
+  expect_equal "paths" "${HELPER_FILE}
+${SANDBOX}/home/Library/Logs/pam-duo-macos-updater
+${SANDBOX}/home/.local/state/pam-duo-macos-updater
+${SANDBOX}/home/.config/pam-duo-macos-updater/ntfy-topic
+gui/${EUID}" "${CALL_OUTPUT}"
+
+  return 0
+}
+
+# Tests that the environment and later code can't change a setting.
+test_unchangeable() {
+  local setting_name
+  local -a setting_names
+
+  setting_names=(${(f)"$(list_setting_names)"})
+
+  describe "lib/paths.zsh, against changes from outside"
+  test_case "ignores the environment, and makes every setting read-only"
+
+  # Given - settings to check
+  expect_contains "names" " PAM_MODULE_PATH " " ${setting_names[*]} "
+
+  for setting_name in "${setting_names[@]}"; do
+    # When - loading it with the setting already in the environment
+    local -x "${setting_name}=from-outside"
+    call load_and_run "print -r -- \"\${${setting_name}}\"
+      print -r -- \"\${(t)${setting_name}}\""
+    unset "${setting_name}"
+
+    # Then - the outside value is gone, and the setting is read-only
+    expect_missing "${setting_name}" "from-outside" "${CALL_OUTPUT}"
+    expect_contains "${setting_name}'s type" "readonly" "${CALL_OUTPUT}"
+  done
+
+  return 0
+}
+
+run_module_tests "paths" \
+  test_failed_load \
+  test_helper_copies \
+  test_settings \
+  test_unchangeable
+exit "$?"

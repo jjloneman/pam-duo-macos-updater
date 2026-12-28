@@ -21,6 +21,7 @@
 SANDBOX=$(mktemp -d "${${TMPDIR:-/tmp}%/}/pam-duo-macos-updater-test.XXXXXX") || exit 1
 trap 'rm -rf -- "$SANDBOX"' EXIT
 SOURCE=${0:A:h:h}/bin/pam-duo-macos-updater
+MODULES=${0:A:h:h}/lib
 HELPER_FILE=${0:A:h:h}/libexec/pam-duo-macos-updater-root
 FIXTURE_MODULE=$SANDBOX/fixture-module.so
 FIXTURE_SOURCE=${0:A:h}/fixtures/module/pam_duo_fixture.c
@@ -88,7 +89,7 @@ expect() {
 # Run the copy with faked commands first on PATH.
 run() {
   output=$(env -i HOME="$SANDBOX/home" PATH="$SANDBOX/shims:/usr/bin:/bin:/usr/sbin:/sbin" \
-    SANDBOX="$SANDBOX" /bin/zsh -f "$SANDBOX/pam-duo-macos-updater" "$@" 2>&1 < /dev/null)
+    SANDBOX="$SANDBOX" /bin/zsh -f "$SANDBOX/bin/pam-duo-macos-updater" "$@" 2>&1 < /dev/null)
   code=$?
 }
 
@@ -107,16 +108,40 @@ setup() {
     print -r -- "couldn't build the stand-in module" >&2
     exit 1
   fi
+  # The script loads its modules from the lib folder beside its own, so the copy
+  # needs the same layout.
+  mkdir -p "$SANDBOX/bin"
+  cp -R "$MODULES" "$SANDBOX/lib"
   sed -E \
-    -e "s#^readonly PAM_MODULE_PATH=.*#readonly PAM_MODULE_PATH=$SANDBOX/fake/lib/pam_duo.so#" \
-    -e "s#^readonly CONFIRMED_FLAG=.*#readonly CONFIRMED_FLAG=$SANDBOX/fake/run/confirmed#" \
-    -e "s#^readonly SWAPPED_FLAG=.*#readonly SWAPPED_FLAG=$SANDBOX/fake/run/swapped#" \
-    -e "s#^readonly HELPER_PATH=.*#readonly HELPER_PATH=$SANDBOX/libexec/pam-duo-macos-updater-root#" \
-    -e "s#^readonly HELPER_SOURCE=.*#readonly HELPER_SOURCE=$SANDBOX/pam-duo-macos-updater-root#" \
+    -e "s#^typeset -gr PAM_MODULE_PATH=.*#typeset -gr PAM_MODULE_PATH=$SANDBOX/fake/lib/pam_duo.so#" \
+    -e "s#^typeset -gr CONFIRMED_FLAG=.*#typeset -gr CONFIRMED_FLAG=$SANDBOX/fake/run/confirmed#" \
+    -e "s#^typeset -gr SWAPPED_FLAG=.*#typeset -gr SWAPPED_FLAG=$SANDBOX/fake/run/swapped#" \
+    -e "s#^typeset -gr HELPER_PATH=.*#typeset -gr HELPER_PATH=$SANDBOX/libexec/pam-duo-macos-updater-root#" \
+    -e "s#^typeset -gr HELPER_SOURCE=.*#typeset -gr HELPER_SOURCE=$SANDBOX/pam-duo-macos-updater-root#" \
+    "$MODULES/paths.zsh" > "$SANDBOX/lib/paths.zsh"
+  sed -E \
     -e 's#^path=.*#path=($path /usr/bin /bin /usr/sbin /sbin)#' \
     -e "s#!= root:755#!= \$(id -un):755#" \
     -e 's#\[\[ ! -t 0 \]\]#[[ -n ${FORCE_NO_TTY:-} ]]#' \
-    "$SOURCE" > "$SANDBOX/pam-duo-macos-updater"
+    "$SOURCE" > "$SANDBOX/bin/pam-duo-macos-updater"
+
+  # Stop if a patch didn't take, as the copy would then use the real module, the
+  # real helper or the real launchctl.
+  #
+  # - Each pattern matches a line that must be gone from the copies.
+  if grep -E -e '^typeset -gr (PAM_MODULE_PATH|CONFIRMED_FLAG|SWAPPED_FLAG|HELPER_PATH)="' \
+    -e '^typeset -gr HELPER_SOURCE="' -e '^path=\(/usr/bin' -e '!= root:755' -e '\[\[ ! -t 0' \
+    "$SANDBOX/lib/paths.zsh" "$SANDBOX/bin/pam-duo-macos-updater" >&2; then
+    print -r -- "the lines above still name real paths, so nothing was run" >&2
+    exit 1
+  fi
+
+  # And that each path was there to patch.
+  if (($(grep -cF "=$SANDBOX/" "$SANDBOX/lib/paths.zsh") != 5)) \
+    || ! grep -q '^path=(\$path ' "$SANDBOX/bin/pam-duo-macos-updater"; then
+    print -r -- "the sandbox copy is missing a patched path, so nothing was run" >&2
+    exit 1
+  fi
   sed -E \
     -e "s#^typeset -gr PAM_MODULE_PATH=.*#typeset -gr PAM_MODULE_PATH=$SANDBOX/fake/lib/pam_duo.so#" \
     -e "s#^typeset -gr CONFIRMED_FLAG=.*#typeset -gr CONFIRMED_FLAG=$SANDBOX/fake/run/confirmed#" \
@@ -362,7 +387,7 @@ reset
 run check
 OPENSSL_JSON=$(releases_json "openssl-3.5.9 $(days_ago 38)" "openssl-3.5.10 $(days_ago 8)")
 write_data
-output=$(env -i HOME="$SANDBOX/home" PATH="$SANDBOX/shims:/usr/bin:/bin:/usr/sbin:/sbin" SANDBOX="$SANDBOX" FORCE_NO_TTY=1 /bin/zsh -f "$SANDBOX/pam-duo-macos-updater" auto 2>&1)
+output=$(env -i HOME="$SANDBOX/home" PATH="$SANDBOX/shims:/usr/bin:/bin:/usr/sbin:/sbin" SANDBOX="$SANDBOX" FORCE_NO_TTY=1 /bin/zsh -f "$SANDBOX/bin/pam-duo-macos-updater" auto 2>&1)
 code=$?
 expect 'ready but no terminal: refuses' status_is 1
 expect 'ready but no terminal: says why' has 'needs a terminal'
@@ -414,12 +439,12 @@ expect 'second run: lock refused' has 'another pam-duo-macos-updater is already 
 zsystem flock -u $held_lock
 
 print -- '--- verify_module, on real files'
-sed -n "1,/^# Make sure there's somewhere to keep state/p" "$SANDBOX/pam-duo-macos-updater" | sed '$d' > "$SANDBOX/functions.zsh"
+sed -n "1,/^# Make sure there's somewhere to keep state/p" "$SANDBOX/bin/pam-duo-macos-updater" | sed '$d' > "$SANDBOX/bin/functions.zsh"
 
 print -- '--- to_seconds'
 seconds_of() {
   output=$(env -i HOME="$SANDBOX/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -f -c "
-    source $SANDBOX/functions.zsh
+    source $SANDBOX/bin/functions.zsh
     to_seconds $*
   " 2>&1)
   code=$?
@@ -437,7 +462,7 @@ seconds_of
 expect 'to_seconds: no units fails' status_is 2
 verify() {
   output=$(env -i HOME="$SANDBOX/home" PATH="${VERIFY_PATH:-/usr/bin:/bin:/usr/sbin:/sbin}" /bin/zsh -f -c "
-    source $SANDBOX/functions.zsh
+    source $SANDBOX/bin/functions.zsh
     target_openssl=$2 target_duo=$3
     mkdir -p $SANDBOX/verify
     cp '$1' $SANDBOX/verify/m.so
@@ -451,7 +476,7 @@ expect 'stand-in module: passes every check' status_is 0
 # Local only: the installed module must pass too, at whatever versions it has.
 if [[ -e $INSTALLED_MODULE ]]; then
   output=$(env -i HOME="$SANDBOX/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -f -c "
-    source $SANDBOX/functions.zsh
+    source $SANDBOX/bin/functions.zsh
     read_module_versions '$INSTALLED_MODULE' || exit 1
     target_openssl=\$module_openssl target_duo=\$module_duo
     mkdir -p $SANDBOX/verify
@@ -486,7 +511,7 @@ expect 'no OpenSSL config path: refused' has "isn't under /etc/duo/ssl"
 print -- '--- install, proof and rollback, with a faked sudo'
 install_try() {
   output=$(env -i HOME="$SANDBOX/home" PATH="$SANDBOX/shims:/usr/bin:/bin:/usr/sbin:/sbin" SANDBOX="$SANDBOX" /bin/zsh -f -c "
-    source $SANDBOX/functions.zsh
+    source $SANDBOX/bin/functions.zsh
     mkdir -p \$STATE_DIR \$LOG_DIR
     install_module $SANDBOX/new-module $SANDBOX/install.log
   " 2>&1)
@@ -752,7 +777,7 @@ expect 'installed newer than listed: nothing held' lacks 'held by'
 
 # The plist stays valid XML wherever the repo and home are.
 mkdir -p "$SANDBOX/R&D <x>"
-cp "$SANDBOX/functions.zsh" "$SANDBOX/R&D <x>/functions.zsh"
+cp "$SANDBOX/bin/functions.zsh" "$SANDBOX/R&D <x>/functions.zsh"
 output=$(env -i HOME="$SANDBOX/R&D <x>" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -f -c "
   source '$SANDBOX/R&D <x>/functions.zsh'
   write_plist '$SANDBOX/escaped.plist'

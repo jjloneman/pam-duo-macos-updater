@@ -33,9 +33,12 @@
 #   root-owned copy. An install stops if that copy differs from this repo's,
 #   so a changed helper waits for a person to review and install it.
 #
-# - That can't cover an edit to this file. sudo's approvals aren't tied to one
-#   command, so an edited copy could use one to run anything as root. Only
-#   approve installs you started, from a copy you trust.
+# - That can't cover an edit to this file, or to the lib folder it loads. sudo's
+#   approvals aren't tied to one command, so an edited copy could use one to run
+#   anything as root. Only approve installs you started, from a copy you trust.
+#
+# - It loads its modules from the lib folder of its own repo, so link to this
+#   file from elsewhere rather than copying it.
 #
 # Usage: pam-duo-macos-updater auto | build | check | install | install-helper
 #        | rebuild | status
@@ -74,191 +77,31 @@ autoload -Uz is-at-least
 # Hold a lock for as long as this process lives.
 zmodload zsh/system
 
-# Prints a duration in seconds, from words like `days=7 hours=12`, the way
-# toMs takes `{ days: 7, hours: 12 }` in the owner's TypeScript repos.
-#
-# - Units are weeks, days, hours, minutes and seconds, each a whole number.
-#
-# - An unknown unit, a value that isn't a whole number, or no words at all
-#   fails, rather than counting as nothing.
-#
-# - It's defined above the constants, which call it.
-to_seconds() {
-  if ((${#} == 0)); then
-    print -r -u2 -- "to_seconds needs a unit, like days=7"
-
-    return 2
-  fi
-
-  local unit_value unit_word
-  local -i total=0
-
-  for unit_word in "$@"; do
-    unit_value="${unit_word#*=}"
-
-    # Checked before any arithmetic, where a value could run a command.
-    if [[ ${unit_value} != <-> || ${#unit_value} -gt 12 ]]; then
-      print -r -u2 -- "to_seconds: not a whole number: ${unit_word}"
-
-      return 2
-    fi
-
-    case "${unit_word%%=*}" in
-      days)
-        total=$((total + unit_value * 86400))
-        ;;
-      hours)
-        total=$((total + unit_value * 3600))
-        ;;
-      minutes)
-        total=$((total + unit_value * 60))
-        ;;
-      seconds)
-        total=$((total + unit_value))
-        ;;
-      weeks)
-        total=$((total + unit_value * 604800))
-        ;;
-      *)
-        print -r -u2 -- "to_seconds: unknown unit: ${unit_word}"
-
-        return 2
-        ;;
-    esac
-  done
-
-  print -r -- "${total}"
-
-  return 0
-}
-
-# The launchd job, and the hour it runs, after the 09:00 Homebrew job.
-readonly AGENT_LABEL=io.github.jjloneman.pam-duo-macos-updater-check
-readonly CHECK_HOUR=10
-
-# The only PATH a build sees, so nothing in Homebrew can affect it.
-readonly CLEAN_PATH=/usr/bin:/bin:/usr/sbin:/sbin
-
-# Root-only markers for the two stages of an install; anyone can see them.
-readonly CONFIRMED_FLAG=/var/run/pam-duo-macos-updater-confirmed
-readonly SWAPPED_FLAG=/var/run/pam-duo-macos-updater-swapped
-
-# launchd's domain for agents in this user's login session.
-readonly DOMAIN="gui/$(id -u)"
-
-# Where Duo publishes each tarball, its checksums, and its release dates.
-readonly DUO_CHECKSUMS_URL=https://duo.com/docs/checksums
-readonly DUO_DOWNLOAD_URL=https://dl.duosecurity.com
-readonly DUO_REPO_URL=https://api.github.com/repos/duosecurity/duo_unix
-readonly DUO_RELEASES_URL=$DUO_REPO_URL/releases
-
-# The root-owned helper that sudo runs, and the copy of it in this repo.
-readonly HELPER_PATH=/usr/local/libexec/pam-duo-macos-updater-root
-readonly HELPER_SOURCE=${${0:A}:h:h}/libexec/pam-duo-macos-updater-root
-
-# This script, resolved, which the launchd job runs.
+# This script, resolved, which the launchd job runs, and the modules beside it.
 readonly SCRIPT_PATH=${0:A}
+readonly LIB_DIR=${SCRIPT_PATH:h:h}/lib
 
-# Keep this many build logs, so a failure can still be read later.
-readonly KEPT_BUILD_LOGS=5
-
-# Where launchd writes output, and this script keeps what it remembers.
-readonly LOG_DIR=$HOME/Library/Logs/pam-duo-macos-updater
-readonly STATE_DIR=$HOME/.local/state/pam-duo-macos-updater
-
-# A build needs well under this much space, but a full disk fails confusingly.
-readonly MIN_FREE_GB=2
-
-# The installed module.
-readonly PAM_MODULE_PATH=/usr/local/lib/pam/pam_duo.so
-
-# How long a release must have been public before it may be installed.
-readonly MORATORIUM_DAYS=7
-
-# Only take fixes from this long-term-support series, so a new major version
-# can't break the build, and warn this long before its support ends.
-readonly OPENSSL_SERIES=3.5
-readonly OPENSSL_SUPPORT_ENDS=2030-04-08
-readonly OPENSSL_SUPPORT_WARNING_DAYS=180
-
-# Where OpenSSL publishes its releases, whose data includes each checksum.
-readonly OPENSSL_REPO_URL=https://api.github.com/repos/openssl/openssl
-readonly OPENSSL_RELEASES_URL=$OPENSSL_REPO_URL/releases
-readonly OPENSSL_SITE_URL=https://github.com/openssl/openssl
-readonly OPENSSL_DOWNLOAD_URL=$OPENSSL_SITE_URL/releases/download
-
-# Repeat an unresolved alert weekly, or daily when the check itself is failing.
+# Load every module by name, so a missing one stops here rather than partway
+# through an install.
 #
-# - Each is assigned, then made read-only, as `readonly x=$(...)` reports
-#   success even when the command inside fails.
-REALERT_SECONDS=$(to_seconds days=7) || exit 2
-REALERT_FAILURE_SECONDS=$(to_seconds hours=20) || exit 2
-readonly REALERT_SECONDS REALERT_FAILURE_SECONDS
-
-# Treat the daily job as broken after this long without a success.
-STALE_CHECK_SECONDS=$(to_seconds days=3) || exit 2
-readonly STALE_CHECK_SECONDS
-
-# The ntfy topic, one line. Required: without it, alerts would silently go
-# nowhere.
-readonly TOPIC_FILE=$HOME/.config/pam-duo-macos-updater/ntfy-topic
+# - They're in sorted order, which must keep `durations` before `paths`, as
+#   that calls to_seconds while it loads.
+#
+# - A sourced file can stop partway while its caller carries on, so check each.
+#
+# - With no `alert` to call, a daily job that stops here only logs why. `auto`
+#   and `status` stop here too, so they say so at once.
+for module_name in alerts daily_check downloads durations logging pam_module \
+  paths releases reports; do
+  if ! source "$LIB_DIR/$module_name.zsh"; then
+    print -r -u2 -- "pam-duo-macos-updater: couldn't load" \
+      "$LIB_DIR/$module_name.zsh"
+    exit 1
+  fi
+done
 
 # The build's temporary directory, removed when this script exits.
 typeset -g build_dir=""
-
-# The versions a module has built in, set by read_module_versions.
-typeset -g module_duo="" module_openssl=""
-
-# What's installed, the newest release, and the newest past the moratorium,
-# set by load_release_state.
-typeset -g installed_duo="" installed_openssl=""
-typeset -g latest_duo="" latest_openssl=""
-typeset -g latest_duo_published=0 latest_openssl_published=0
-typeset -g eligible_duo="" eligible_openssl=""
-typeset -g duo_listed="" openssl_listed=""
-
-# What to build, set by choose_targets.
-typeset -g target_duo="" target_openssl=""
-
-# The latest failure's message, for the daily job to send as its alert.
-typeset -g last_error=""
-
-# Send an alert, repeating it only after the given interval until it clears.
-#
-# - A failed send is an error, so a dead alert path can't look like all clear.
-#
-# - Never put anything sensitive in a message: the topic is on a public server.
-alert() {
-  # Name the arguments: what the problem is, the text, and how often to repeat.
-  local key=$1 message=$2 interval=$3
-
-  # Each problem's marker file holds when it last alerted.
-  local marker=$STATE_DIR/alerted-$key
-
-  # Log every alert, even one not resent, so the log shows what's standing.
-  log "alert $key: $message"
-
-  # Stay quiet if this problem alerted recently enough.
-  if [[ -r $marker ]] && (($(date +%s) - $(< "$marker") < interval)); then
-    return 0
-  fi
-
-  # A missing topic means alerts can't be delivered, which is itself a failure.
-  if [[ ! -r $TOPIC_FILE ]]; then
-    fail "can't send alert: $TOPIC_FILE is missing"
-    return 1
-  fi
-
-  # -f turns an HTTP error into a failure; retry a brief network problem.
-  if ! curl -fsS --retry 3 --max-time 30 -H "Title: Duo sudo module" \
-    -d "$message" "https://ntfy.sh/$(< "$TOPIC_FILE")" > /dev/null; then
-    fail "can't send alert through ntfy: $message"
-    return 1
-  fi
-
-  # Record the send only once it worked, so a failed one is retried.
-  date +%s > "$marker"
-}
 
 # Rebuild if a release is ready, called by `update`.
 #
@@ -293,7 +136,7 @@ auto() {
   warn_if_series_ending
 
   # Nothing is ready, so this run is finished.
-  if ! update_ready; then
+  if ! is_update_ready; then
     print -r -- "Duo module is up to date: OpenSSL $installed_openssl," \
       "duo_unix $installed_duo"
     return $failed
@@ -388,13 +231,6 @@ build_module() {
   verify_module "$build_dir/pam_duo.so" || return 1
 }
 
-# Set the targets to the newest allowed versions, never going backward.
-choose_targets() {
-  # Keep what's installed unless a newer allowed release exists.
-  target_openssl=$(newer_version "$installed_openssl" "$eligible_openssl")
-  target_duo=$(newer_version "$installed_duo" "$eligible_duo")
-}
-
 # Run the daily check, and alert if the check itself fails.
 check() {
   # Note when this started, as launchd's log has no timestamps of its own.
@@ -416,212 +252,6 @@ check() {
 
   # Say how it ended, for the log.
   log "check finished"
-}
-
-# Compare the module with the latest releases, and alert about what's found.
-check_versions() {
-  # A missing module means sudo isn't protected as expected, so don't skip it.
-  if [[ ! -e $PAM_MODULE_PATH ]]; then
-    fail "$PAM_MODULE_PATH is missing, so Duo can't be approving sudo"
-    return 1
-  fi
-
-  # Find out what's installed and available.
-  load_release_state "$(moratorium_cutoff)" || return 1
-
-  # Choose the newest versions allowed.
-  choose_targets || return 1
-
-  # Set to 1 by any alert that couldn't be sent, once all have been tried.
-  local failed=0
-
-  # An interrupted install leaves a marker, and may need a person to look.
-  if [[ -e $SWAPPED_FLAG ]]; then
-    alert install-interrupted \
-      "An install didn't finish: run pam-duo-macos-updater status, then test sudo" \
-      "$REALERT_SECONDS" || failed=1
-  else
-    rm -f "$STATE_DIR/alerted-install-interrupted"
-  fi
-
-  # A release that's vanished may have been pulled for a serious reason.
-  if [[ $openssl_listed != true || $duo_listed != true ]]; then
-    alert release-removed "A release in use is no longer listed: OpenSSL \
-$installed_openssl ($openssl_listed), duo_unix $installed_duo ($duo_listed)" \
-      "$REALERT_SECONDS" || failed=1
-  else
-    rm -f "$STATE_DIR/alerted-release-removed"
-  fi
-
-  # A helper that differs may be a pending change, or tampering.
-  if helper_is_current; then
-    rm -f "$STATE_DIR/alerted-helper-problem"
-  else
-    alert helper-problem "$last_error" "$REALERT_SECONDS" || failed=1
-  fi
-
-  # Warn in plenty of time about moving to the next OpenSSL series.
-  if series_ending; then
-    alert series-ending "OpenSSL $OPENSSL_SERIES support ends \
-$OPENSSL_SUPPORT_ENDS: choose its successor in pam-duo-macos-updater" \
-      "$REALERT_SECONDS" || failed=1
-  else
-    rm -f "$STATE_DIR/alerted-series-ending"
-  fi
-
-  # Log what's waiting out the moratorium.
-  report_held_releases
-
-  # The versions are in the key, so a newer release alerts right away rather
-  # than waiting out the repeat interval of the one before it.
-  local ready_key=update-ready-$target_openssl-$target_duo
-
-  # Forget alerts about any other versions, which no longer apply.
-  local marker
-  for marker in "$STATE_DIR"/alerted-update-ready-*(N); do
-    [[ ${marker:t} == "alerted-$ready_key" ]] || rm -f -- "$marker"
-  done
-
-  # Alert when a release is ready to install, or clear that alert when not.
-  if update_ready; then
-    alert "$ready_key" "$(describe_targets). Run update; approve 2 pushes." \
-      "$REALERT_SECONDS" || failed=1
-  else
-    rm -f "$STATE_DIR/alerted-$ready_key"
-  fi
-
-  # Report any alert that couldn't be sent as this check having failed.
-  if ((failed)); then
-    return 1
-  fi
-}
-
-# Print what's going to change, in one line.
-describe_targets() {
-  # OpenSSL and Duo are reported separately, as either can change alone.
-  print -r -- "Ready: OpenSSL $installed_openssl -> $target_openssl," \
-    "duo_unix $installed_duo -> $target_duo"
-}
-
-# Download a file, and delete it unless its checksum matches.
-download_verified() {
-  # Name the arguments: where from, the expected checksum, and where to.
-  local url=$1 checksum=$2 destination=$3
-
-  # -f fails on an HTTP error; retry a brief network problem.
-  if ! curl -fsSL --retry 3 --max-time 600 -o "$destination" "$url"; then
-    fail "couldn't download $url"
-    return 1
-  fi
-
-  # Calculate the checksum of what actually arrived.
-  local actual
-  actual=$(sha256_of "$destination") || return 1
-
-  # A mismatch could be corruption or tampering, and neither should be built.
-  if [[ $actual != "$checksum" ]]; then
-    rm -f -- "$destination"
-    fail "checksum mismatch for $url: expected $checksum, got $actual"
-    return 1
-  fi
-}
-
-# Record a failure's message, and print it for whoever's watching.
-fail() {
-  # The daily job sends this as its alert.
-  last_error=$*
-
-  # Errors go to stderr, so they reach launchd's log and the terminal.
-  print -r -u2 -- "pam-duo-macos-updater: $*"
-
-  # Let callers end with this function's status.
-  return 1
-}
-
-# Print the SHA-256 Duo publishes for a version.
-#
-# - Looked up on Duo's own page, as its release data has no checksums.
-fetch_duo_checksum() {
-  # Name the version wanted.
-  local version=$1
-
-  # Read the whole page, failing on any HTTP error.
-  local page
-  if ! page=$(curl -fsSL --retry 3 --max-time 60 "$DUO_CHECKSUMS_URL"); then
-    fail "couldn't read Duo's checksums from $DUO_CHECKSUMS_URL"
-    return 1
-  fi
-
-  # Each line is the checksum, then whitespace, then the tarball's name.
-  local checksum
-  checksum=$(print -r -- "$page" \
-    | grep -oE "[0-9a-f]{64}[[:space:]]+duo_unix-${version//./\\.}\\.tar\\.gz" \
-    | head -n 1 | cut -d ' ' -f 1)
-
-  # No checksum means nothing to verify against, so don't guess.
-  if [[ -z $checksum ]]; then
-    fail "Duo's page lists no checksum for duo_unix $version"
-    return 1
-  fi
-
-  # Hand it to the caller.
-  print -r -- "$checksum"
-}
-
-# Print the SHA-256 GitHub lists for an OpenSSL version.
-#
-# - It comes from the same release as the tarball, so on its own it can't show
-#   that both were swapped.
-#
-# - Homebrew's record of the same file must match, but only while Homebrew is on
-#   the same version. Otherwise nothing is compared, and nothing says so.
-fetch_openssl_checksum() {
-  # Name the version wanted.
-  local version=$1
-
-  # Read that release's data, failing on any HTTP error.
-  local release
-  if ! release=$(fetch_url "$OPENSSL_RELEASES_URL/tags/openssl-$version"); then
-    fail "couldn't read OpenSSL $version's release data from GitHub"
-    return 1
-  fi
-
-  # Find the tarball among the assets; .digest reads "sha256:<checksum>".
-  local checksum
-  checksum=$(print -r -- "$release" \
-    | jq -r --arg name "openssl-$version.tar.gz" \
-      '.assets[] | select(.name == $name) | .digest // empty' \
-    | sed -n 's/^sha256://p')
-
-  # A release with no checksum can't be verified, so don't guess.
-  if [[ -z $checksum ]]; then
-    fail "GitHub lists no checksum for OpenSSL $version"
-    return 1
-  fi
-
-  # Ask Homebrew for its copy; .formulae[0] is the one formula asked about.
-  local homebrew_fields=""
-  homebrew_fields=$(brew info --json=v2 openssl@3 2> /dev/null | jq -r \
-    '.formulae[0] | "\(.versions.stable) \(.urls.stable.checksum)"' \
-    2> /dev/null)
-
-  # Disagreement between the two sources is a reason to stop; a Homebrew on
-  # another version, or unavailable, just has nothing to compare.
-  if [[ $homebrew_fields == "$version "* &&
-    $homebrew_fields != "$version $checksum" ]]; then
-    fail "OpenSSL $version's checksums differ between GitHub and Homebrew"
-    return 1
-  fi
-
-  # Hand it to the caller.
-  print -r -- "$checksum"
-}
-
-# Print a URL's body, failing on any HTTP error.
-fetch_url() {
-  # -f fails on an HTTP error, such as GitHub's rate limit; retry a brief
-  # network problem.
-  curl -fsSL --retry 3 --max-time 60 "$1"
 }
 
 # Succeed if the root-owned helper is safe and matches this repo's copy.
@@ -799,63 +429,6 @@ install_module() {
   fi
 }
 
-# Set the installed and available versions, given the cutoff for eligibility.
-load_release_state() {
-  # Name the newest publish time a release may have and still be eligible.
-  local cutoff=$1
-
-  # What's in the module is what's actually running, whatever was last built.
-  read_module_versions "$PAM_MODULE_PATH" || return 1
-  installed_openssl=$module_openssl
-  installed_duo=$module_duo
-
-  # Read OpenSSL's releases, in its long-term-support series only.
-  local fields
-  fields=$(release_fields "$OPENSSL_RELEASES_URL" openssl- \
-    "^openssl-${OPENSSL_SERIES//./\\.}\\.[0-9]+\$" "$cutoff" \
-    "$installed_openssl") || {
-    fail "couldn't read OpenSSL's releases from GitHub"
-    return 1
-  }
-
-  # Split the five tab-separated fields.
-  IFS=$'\t' read -r latest_openssl latest_openssl_published eligible_openssl \
-    openssl_listed _ <<< "$fields"
-
-  # Read Duo's stable releases.
-  fields=$(release_fields "$DUO_RELEASES_URL" duo_unix- \
-    '^duo_unix-[0-9]+\.[0-9]+\.[0-9]+$' "$cutoff" "$installed_duo") || {
-    fail "couldn't read duo_unix's releases from GitHub"
-    return 1
-  }
-
-  # Split the five tab-separated fields.
-  IFS=$'\t' read -r latest_duo latest_duo_published eligible_duo duo_listed _ \
-    <<< "$fields"
-}
-
-# Print a line with the date, for the logs.
-log() {
-  # -r and -- print the message verbatim.
-  print -r -- "$(date '+%F %T') $*"
-}
-
-# Print the newest publish time that's past the moratorium.
-moratorium_cutoff() {
-  # A release published at or before this moment has waited long enough.
-  print -r -- $(($(date +%s) - $(to_seconds days="$MORATORIUM_DAYS")))
-}
-
-# Print the newer of two versions.
-newer_version() {
-  # An eligible version of "none" never wins, as there's nothing to choose.
-  if [[ $2 == none ]] || is-at-least "$2" "$1"; then
-    print -r -- "$1"
-  else
-    print -r -- "$2"
-  fi
-}
-
 # Check what a build needs, so it fails now rather than minutes in.
 preflight() {
   # OpenSSL is configured for this exact architecture.
@@ -886,46 +459,6 @@ preflight() {
     fail "only ${free_gb} GB is free, and a build needs $MIN_FREE_GB GB"
     return 1
   fi
-}
-
-# Set module_openssl and module_duo from the strings inside a module.
-#
-# - OpenSSL's version text is "OpenSSL 3.5.9 29 Sep 2026". Duo's only appears as
-#   a bare version, so it's the bare version that isn't OpenSSL's.
-#
-# - Anything but exactly one match is an error, rather than a guess.
-read_module_versions() {
-  # Name the module to read.
-  local module=$1
-
-  # Read its text once, as both versions come from it.
-  local text
-  if ! text=$(strings "$module"); then
-    fail "couldn't read $module"
-    return 1
-  fi
-
-  # Find OpenSSL's version text, keeping one copy of each distinct version.
-  local -a openssl_versions
-  openssl_versions=(${(u)${(f)"$(print -r -- "$text" \
-    | sed -nE 's/^OpenSSL ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p')"}})
-  if ((${#openssl_versions} != 1)); then
-    fail "expected one OpenSSL version in $module, found:" \
-      "${openssl_versions[*]:-none}"
-    return 1
-  fi
-  module_openssl=$openssl_versions[1]
-
-  # Find bare versions, without OpenSSL's, keeping one copy of each.
-  local -a duo_versions
-  duo_versions=(${(u)${(f)"$(print -r -- "$text" \
-    | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$module_openssl")"}})
-  if ((${#duo_versions} != 1)); then
-    fail "expected one duo_unix version in $module, found:" \
-      "${duo_versions[*]:-none}"
-    return 1
-  fi
-  module_duo=$duo_versions[1]
 }
 
 # Build, verify, install, and prove a new module right now.
@@ -962,137 +495,6 @@ rebuild_now() {
 
   # Report the result.
   log "installed OpenSSL $target_openssl and duo_unix $target_duo"
-}
-
-# Print one line about a repo's releases, as tab-separated fields.
-#
-# - The fields: newest version, when it was published, newest version past the
-#   cutoff (or "none"), and whether the installed version is still listed.
-#
-# - Sorting compares version parts as numbers, as 3.5.10 sorts after 3.5.9.
-release_fields() {
-  # Name the arguments: the releases URL, tag prefix, tag pattern, cutoff, and
-  # the installed version.
-  local url=$1 prefix=$2 pattern=$3 cutoff=$4 installed=$5
-
-  # Read a full page, which covers years of releases.
-  local releases
-  releases=$(fetch_url "$url?per_page=100") || return 1
-
-  # Reduce the list to this series, then pick out the four fields.
-  #
-  # - select drops drafts, prereleases, and other series.
-  #
-  # - fromdateiso8601 turns the publish time into seconds since the epoch.
-  #
-  # - A series with no releases is an error, not "up to date".
-  print -r -- "$releases" | jq -re --arg prefix "$prefix" \
-    --arg pattern "$pattern" --arg installed "$installed" \
-    --argjson cutoff "$cutoff" '
-      [
-        .[]
-        | select((.draft or .prerelease) | not)
-        | select(.tag_name | test($pattern))
-        | {
-            version: (.tag_name | ltrimstr($prefix)),
-            published: (.published_at | fromdateiso8601)
-          }
-      ]
-      | sort_by(.version | split(".") | map(tonumber))
-      | if length == 0 then error("no matching releases") else . end
-      | [
-          last.version,
-          last.published,
-          (map(select(.published <= $cutoff)) | last | .version // "none"),
-          (map(.version) | index($installed) != null)
-        ]
-      | @tsv
-    '
-}
-
-# Say how the helper ended, using its documented exit statuses.
-report_helper_failure() {
-  # Name the arguments: its status, and the log holding its output.
-  local helper_status=$1 log=$2
-
-  # Each status means something different has happened to the module.
-  case $helper_status in
-    2) fail "the install was refused, so nothing changed; see $log" ;;
-    3) fail "no Duo approval arrived, so the old module was restored" ;;
-    4) fail "the install was interrupted, so the old module was restored" ;;
-    5) fail "RESTORE FAILED: test sudo now, and see the playbook; log: $log" ;;
-    *) fail "the helper ended with status $helper_status: test sudo; $log" ;;
-  esac
-
-  # Show the helper's own words, so nobody has to go looking for them.
-  tail -n 5 "$log" >&2
-}
-
-# Print one release if it's newer than what's going to be installed.
-report_held_release() {
-  # Name the arguments: the product, newest release, its time, and the target.
-  local name=$1 latest=$2 published=$3 target=$4
-
-  # Nothing is being held back if the target is already the newest.
-  is-at-least "$latest" "$target" && return 0
-
-  # date -r reads seconds since the epoch; -v adds the waiting period.
-  local eligible_on
-  eligible_on=$(date -r "$published" -v "+${MORATORIUM_DAYS}d" +%F)
-
-  # Say when it can be installed.
-  print -r -- "$name $latest is held by the $MORATORIUM_DAYS-day moratorium" \
-    "until $eligible_on."
-}
-
-# Print any newer release that's still waiting out the moratorium.
-report_held_releases() {
-  # Check OpenSSL and Duo the same way.
-  report_held_release OpenSSL "$latest_openssl" "$latest_openssl_published" \
-    "$target_openssl"
-  report_held_release duo_unix "$latest_duo" "$latest_duo_published" \
-    "$target_duo"
-}
-
-# Run one build step with a clean environment, logging all of its output.
-run_step() {
-  # Name the arguments: the log and directory, then the command.
-  local log=$1 directory=$2
-  shift 2
-
-  # Say what's running, so the log reads in order.
-  print -r -- "+ $*" >> "$log"
-
-  # env -i stops settings such as CFLAGS or OPENSSL_CONF reaching the build;
-  # the subshell keeps this script in its own directory.
-  if ! (cd "$directory" && env -i "HOME=$HOME" "PATH=$CLEAN_PATH" LC_ALL=C \
-    "$@") >> "$log" 2>&1; then
-    # Show the error here, so nobody has to go looking for it.
-    tail -n 20 "$log" >&2
-    fail "build step failed: $*; full log: $log"
-    return 1
-  fi
-}
-
-# Succeed if OpenSSL's series is close to the end of its support.
-series_ending() {
-  # -j and -f parse the date without changing the clock.
-  local ends
-  ends=$(date -j -f %F "$OPENSSL_SUPPORT_ENDS" +%s)
-
-  # Compare it with the warning period from now.
-  (($(date +%s) + OPENSSL_SUPPORT_WARNING_DAYS * 24 * 60 * 60 >= ends))
-}
-
-# Print a file's SHA-256.
-sha256_of() {
-  # Keep only the checksum, which comes first in shasum's output.
-  local line
-  if ! line=$(shasum -a 256 "$1"); then
-    fail "couldn't read $1 to calculate its checksum"
-    return 1
-  fi
-  print -r -- "${line%% *}"
 }
 
 # Print the versions, the daily job, and most problems needing attention.
@@ -1188,13 +590,6 @@ take_lock() {
     fail "another pam-duo-macos-updater is already running"
     return 1
   fi
-}
-
-# Succeed if a target differs from what's installed.
-update_ready() {
-  # Either one changing means building a new module.
-  [[ $target_openssl != "$installed_openssl" ||
-    $target_duo != "$installed_duo" ]]
 }
 
 # Verify a module before anything as privileged as sudo loads it.
@@ -1304,16 +699,6 @@ EOF
     fail "$module doesn't load, so sudo couldn't load it either"
     return 1
   fi
-}
-
-# Print a warning if OpenSSL's series is close to the end of its support.
-warn_if_series_ending() {
-  # Nothing to say while it has plenty of time left.
-  series_ending || return 0
-
-  # Say what's needed, as OPENSSL_SERIES has to be changed by hand.
-  print -r -- "WARNING: OpenSSL $OPENSSL_SERIES support ends" \
-    "$OPENSSL_SUPPORT_ENDS; choose its successor in pam-duo-macos-updater."
 }
 
 # Warn if the daily job isn't watching, returning 1 if so.
@@ -1462,7 +847,7 @@ case $command in
     report_held_releases
 
     # Stop if there's nothing to do, unless a rebuild was asked for anyway.
-    if ! update_ready && [[ $reinstall != true ]]; then
+    if ! is_update_ready && [[ $reinstall != true ]]; then
       print -r -- "Already up to date: OpenSSL $installed_openssl," \
         "duo_unix $installed_duo. Use --reinstall to rebuild anyway."
       exit 0
