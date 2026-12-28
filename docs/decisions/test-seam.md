@@ -15,8 +15,10 @@ tags:
   - stubs
   - testing
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T10:25:27Z" }
-verified: { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
+  - { by: "human:jjloneman", at: "2026-12-28T13:58:43Z" }
 sources:
   - id: entry-point
     resource: ../../bin/pam-duo-macos-updater
@@ -32,9 +34,9 @@ sources:
 # How tests load a module
 
 `bin/pam-duo-macos-updater` was one file, so a test could only run a patched
-copy of all of it. [#18] moved its support functions into `lib/`, and [#19]
-moves the rest. This is how tests reach them without touching a real module,
-helper or phone.
+copy of all of it. [#18] and [#19] moved all but its options, lock and cleanup
+into `lib/`. This is how tests reach them without touching a real module, helper
+or phone.
 
 ## Decision
 
@@ -70,8 +72,12 @@ helper or phone.
     file would run.
   - A test removes each file in `lib/` in turn and checks that the script stops,
     so a module can't be left out of the list.
-- **The three settings the root-owned helper repeats,** the module's path and
-  the two markers, are compared by a test, as the helper sources nothing.
+- **The four settings the root-owned helper repeats,** the module's path, the
+  two markers and OpenSSL's config folder, are compared by a test, as the helper
+  sources nothing.
+- **A module is given the script's own path as an argument,** since only the
+  script knows it and `lib/paths.zsh` holds every other path. The launchd job is
+  the one thing that needs it.
 
 ## Rules for a module's test
 
@@ -81,32 +87,41 @@ helper or phone.
   - A second time, zsh stops at the first read-only constant (both Tested
     2026-12-28).
 - **Define stand-ins after sourcing,** so a module can't replace one.
+  - `test/module_helpers.zsh` already refuses `sudo`, `launchctl`, `curl`, `cc`
+    and `make`, so a test that forgets one fails rather than running the real
+    command. That can't cover a command run through `env` or by its full path.
 - **Check globals after calling a function directly,** as `call` in
   `test/module_helpers.zsh` does. `$( )` runs it in another shell, which loses
   them, `last_error` included.
 
 ## Consequences
 
-- **Tests run modules under stricter options than the script does.** The script
-  sets only `pipe_fail` and `no_unset`, as its own code hasn't been converted,
-  so a mistake can pass a module's test and still be wrong in the script.
-  - A `local` repeated in a loop prints its value there, and `$( )` captures it.
-  - The imported harness still runs the modules inside the script. [#19] gives
-    the script the standard options.
+- **Tests run modules under the same options as the script,** the standard ones
+  every zsh file here sets.
+- **A stand-in can hide a wrong name,** as a test that defines what a module
+  calls passes even when no module defines it. So one test loads every module
+  and looks up each function they call, and checks that none is defined twice.
 - **A script copied without `lib/` stops working.** A link to it works.
 - **The probes in issues filed before the move need changing:** they patch
   `readonly` lines in the script, which now stops when it finds no `lib/`.
   1. Copy `bin/` and `lib/` side by side into the sandbox.
   2. Patch the settings in the copy's `lib/paths.zsh`, whose lines start with
-     `typeset -gr`.
-  3. Patch the copy of the script as the imported harness's `setup` does. Its
-     `path=` line comes first, as fake commands on `PATH` are otherwise skipped
-     and the real `sudo`, `curl` and `launchctl` run. The other two are the
-     helper's expected owner and the checks for a terminal.
+     `typeset -gr`. The helper's expected owner is one, `HELPER_OWNER_MODE`.
+  3. Patch the `path=` line in the copy of the script, as fake commands on
+     `PATH` are otherwise skipped and the real `sudo`, `curl` and `launchctl`
+     run. Patch the check for a terminal in the copy's `lib/terminal.zsh`. The
+     imported harness's `setup` does both.
   4. Check that every patch took, and stop if one didn't.
-  5. Keep the functions-only copy of the script in the sandbox's `bin/`.
-  6. Use the new names: `is_series_ending` for `series_ending`, and
-     `is_update_ready` for `update_ready`.
+  5. Keep the functions-only copy of the script in the sandbox's `bin/`, cut
+     from its `main "$@"` line on.
+  6. Use the new names:
+     - `is_helper_current` for `helper_is_current`;
+     - `is_series_ending` for `series_ending`;
+     - `is_swap_done` for `swap_is_done`;
+     - `is_update_ready` for `update_ready`;
+     - `run_daily_check` for `check`;
+     - `show_status` for `status`;
+     - `update_if_ready` for `auto`.
 
 ## Not verified
 

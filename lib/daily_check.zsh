@@ -9,10 +9,10 @@
 #
 # - A helper that differs may be a pending change, or tampering.
 #
-# - helper_is_current says why through last_error, so nothing else may call
+# - is_helper_current says why through last_error, so nothing else may call
 #   `fail` between it and the alert.
 alert_if_helper_problem() {
-  if helper_is_current; then
+  if is_helper_current; then
     rm -f "${STATE_DIR}/alerted-helper-problem"
 
     return 0
@@ -104,7 +104,8 @@ alert_if_update_ready() {
 # - Returns 1 for a missing module, a failed lookup, or an alert that couldn't
 #   be sent, but only once every alert has been tried.
 #
-# - It must run in the main shell, as `check` sends last_error when it fails.
+# - It must run in the main shell, as run_daily_check sends last_error when it
+#   fails.
 check_versions() {
   local alert_step
   local -i failed=0
@@ -139,4 +140,27 @@ check_versions() {
   fi
 
   return "${failed}"
+}
+
+# Runs the daily check, and alerts if the check itself fails.
+run_daily_check() {
+  # Note when this started, as launchd's log has no timestamps of its own.
+  log "check starting"
+
+  if ! check_versions; then
+    # Alert with why, at most daily, and fail so launchd records it too.
+    alert check-failed "Daily check failed: ${last_error}" \
+      "${REALERT_FAILURE_SECONDS}"
+
+    return 1
+  fi
+
+  # It worked, so any earlier failure alert is over.
+  rm -f "${STATE_DIR}/alerted-check-failed"
+
+  # Record the success, which `update` and `status` use to spot a dead job.
+  date +%s > "${STATE_DIR}/last-check-success"
+  log "check finished"
+
+  return "$?"
 }

@@ -7,34 +7,17 @@ path=(/usr/bin /bin /usr/sbin /sbin)
 hash -r
 
 # Proves the script finds and loads every module, or stops before doing
-# anything.
+# anything, then reads its options, runs one subcommand, and cleans up.
 #
-# - Each run uses a subcommand that doesn't exist, so the script loads its
-#   modules, prints its usage and exits 2, with the scratch folder as its home.
+# - Every run is of a copy, with the scratch folder as its home. It's given a
+#   subcommand that doesn't exist, which prints the usage and exits 2, or one
+#   whose function the copy replaces.
 
 typeset -gr REPO_ROOT="${0:A:h:h}"
 
+source "${0:A:h}/entry_point_helpers.zsh"
 source "${0:A:h}/helpers.zsh"
 source "${0:A:h}/module_helpers.zsh"
-
-# Copies the script and its modules into a folder.
-copy_script() {
-  if ((${#} != 1)); then
-    print -r -- "copy_script needs a folder" >&2
-
-    return 2
-  fi
-
-  rm -rf -- "${1:?}"
-
-  if ! mkdir -- "${1}"; then
-    return 1
-  fi
-
-  cp -R -- "${REPO_ROOT}/bin" "${REPO_ROOT}/lib" "${1}"
-
-  return "$?"
-}
 
 # Checks that a run stopped at a module, before making any folder.
 expect_stops_at() {
@@ -47,29 +30,11 @@ expect_stops_at() {
   expect_equal "${1}, status" "1" "${CALL_STATUS}"
   expect_contains "${1}, message" "couldn't load ${2}" "${CALL_OUTPUT}"
   expect_missing "${1}, usage" "Usage" "${CALL_OUTPUT}"
+  expect_missing "${1}, cleanup" "build_dir" "${CALL_OUTPUT}"
   expect_equal "${1}, folders" "" \
     "$(print -r -- "${SANDBOX}"/home/*(ND))"
 
   return 0
-}
-
-# Runs a copy of the script by the path given, from the root folder.
-run_script() {
-  if ((${#} != 1)); then
-    print -r -- "run_script needs a script" >&2
-
-    return 2
-  fi
-
-  (
-    if ! cd /; then
-      exit 9
-    fi
-
-    env -i "HOME=${SANDBOX}/home" /bin/zsh -f "${1}" no-such-command
-  )
-
-  return "$?"
 }
 
 # Tests a module that's there, but doesn't load.
@@ -160,8 +125,88 @@ test_modules() {
   return 0
 }
 
+# Tests the options, and what's refused.
+test_options() {
+  local copy="${SANDBOX}/copy"
+  local script="${copy}/bin/pam-duo-macos-updater"
+
+  describe "bin/pam-duo-macos-updater, reading options"
+  make_stub_copy "${copy}" ""
+  mkdir -- "${SANDBOX}/home"
+  test_case "passes both options on, in either order"
+
+  # When/Then - neither, one, then both
+  call run_script "${script}" build
+  expect_equal "neither" "build_or_rebuild: build false false" "${CALL_OUTPUT}"
+  call run_script "${script}" rebuild --reinstall
+  expect_equal "one" "build_or_rebuild: rebuild false true" "${CALL_OUTPUT}"
+  call run_script "${script}" build --reinstall --ignore-moratorium
+  expect_equal "both" "build_or_rebuild: build true true" "${CALL_OUTPUT}"
+
+  test_case "refuses an unknown option or subcommand"
+
+  # When/Then - nothing runs
+  call run_script "${script}" status --force
+  expect_equal "option's status" "2" "${CALL_STATUS}"
+  expect_equal "option's output" \
+    "pam-duo-macos-updater: unknown option: --force" "${CALL_OUTPUT}"
+  call run_script "${script}" statuses
+  expect_equal "subcommand's status" "2" "${CALL_STATUS}"
+  expect_contains "subcommand's output" "Usage: " "${CALL_OUTPUT}"
+
+  test_case "stops when it can't make its folders"
+
+  # When/Then - a file is where its home should be
+  rm -rf -- "${SANDBOX}/home"
+  : > "${SANDBOX}/home"
+  call run_script "${script}" status
+  expect_equal "status" "1" "${CALL_STATUS}"
+  expect_contains "message" "pam-duo-macos-updater: couldn't create \
+${SANDBOX}/home/.local/state/pam-duo-macos-updater" "${CALL_OUTPUT}"
+
+  return 0
+}
+
+# Tests that each subcommand runs its own function, once.
+test_subcommands() {
+  local arguments subcommand
+  local copy="${SANDBOX}/copy"
+  local script="${copy}/bin/pam-duo-macos-updater"
+
+  describe "bin/pam-duo-macos-updater, running a subcommand"
+  make_stub_copy "${copy}" ""
+  test_case "runs its function, and exits as it does"
+
+  for subcommand in "${(@ko)SUBCOMMAND_FUNCTIONS}"; do
+    # Given - what that function should be given
+    case "${subcommand}" in
+      build | rebuild)
+        arguments=" ${subcommand} false false"
+        ;;
+      install)
+        arguments=" ${script}"
+        ;;
+      *)
+        arguments=""
+        ;;
+    esac
+
+    # When - running it
+    call run_script "${script}" "${subcommand}"
+
+    # Then - it's the only one that ran
+    expect_equal "${subcommand}'s status" "7" "${CALL_STATUS}"
+    expect_equal "${subcommand}'s output" \
+      "${SUBCOMMAND_FUNCTIONS[${subcommand}]}:${arguments}" "${CALL_OUTPUT}"
+  done
+
+  return 0
+}
+
 run_module_tests "entry point" \
   test_broken_modules \
   test_locations \
-  test_modules
+  test_modules \
+  test_options \
+  test_subcommands
 exit "$?"

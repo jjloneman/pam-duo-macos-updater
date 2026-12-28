@@ -8,11 +8,10 @@ hash -r
 
 # Proves the daily check alerts about each problem, in order, and forgets an
 # alert once its problem is over.
+#
+# - test/daily-run.test.zsh has the run around it, which records how it went.
 
 typeset -gr LIB_DIR="${0:A:h:h}/lib"
-
-# The stand-ins that fail, by name.
-typeset -ga FAILING=()
 
 # The release state, which `lib/releases.zsh` sets.
 typeset -g duo_listed=true openssl_listed=true
@@ -46,9 +45,9 @@ describe_targets() {
   return 0
 }
 
-# Stands in for the script's own check of the helper.
-helper_is_current() {
-  if ! succeeds helper_is_current; then
+# Stands in for `lib/helper.zsh`.
+is_helper_current() {
+  if ! succeeds is_helper_current; then
     fail "the helper differs"
 
     return 1
@@ -103,15 +102,6 @@ moratorium_cutoff() {
 # Stands in for `lib/reports.zsh`.
 report_held_releases() {
   print -r -- "held releases"
-
-  return 0
-}
-
-# Succeeds unless the test said this stand-in fails.
-succeeds() {
-  if [[ -n ${FAILING[(re)${1}]:-} ]]; then
-    return 1
-  fi
 
   return 0
 }
@@ -264,7 +254,7 @@ held releases" "${CALL_OUTPUT}"
 use_every_problem() {
   : > "${PAM_MODULE_PATH}"
   : > "${SWAPPED_FLAG}"
-  typeset -ga FAILING=(helper_is_current series_is_supported)
+  typeset -ga FAILING=(is_helper_current series_is_supported)
   typeset -g openssl_listed=false target_openssl="3.5.10"
 
   return 0

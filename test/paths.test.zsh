@@ -22,9 +22,12 @@ typeset -grA FIXED_SETTINGS=(
   CONFIRMED_FLAG "/var/run/pam-duo-macos-updater-confirmed"
   DOWNLOAD_TIMEOUT_SECONDS 600
   DUO_CHECKSUMS_URL "https://duo.com/docs/checksums"
+  DUO_CONFIG_DIRECTORY "/etc/duo"
   DUO_DOWNLOAD_URL "https://dl.duosecurity.com"
+  DUO_PREFIX "/usr/local"
   DUO_RELEASES_URL "https://api.github.com/repos/duosecurity/duo_unix/releases"
   DUO_REPO_URL "https://api.github.com/repos/duosecurity/duo_unix"
+  HELPER_OWNER_MODE "root:755"
   HELPER_PATH "/usr/local/libexec/pam-duo-macos-updater-root"
   KEPT_BUILD_LOGS 5
   LOOKUP_TIMEOUT_SECONDS 60
@@ -32,31 +35,46 @@ typeset -grA FIXED_SETTINGS=(
   MORATORIUM_DAYS 7
   NETWORK_RETRIES 3
   NTFY_URL "https://ntfy.sh"
+  OPENSSL_DIRECTORY "/etc/duo/ssl"
   OPENSSL_DOWNLOAD_URL
   "https://github.com/openssl/openssl/releases/download"
+  OPENSSL_PREFIX "/usr/local/duo-openssl"
   OPENSSL_RELEASES_URL "https://api.github.com/repos/openssl/openssl/releases"
   OPENSSL_REPO_URL "https://api.github.com/repos/openssl/openssl"
   OPENSSL_SERIES 3.5
   OPENSSL_SITE_URL "https://github.com/openssl/openssl"
   OPENSSL_SUPPORT_ENDS 2030-04-08
   OPENSSL_SUPPORT_WARNING_DAYS 180
+  PAM_DIRECTORY "/usr/local/lib/pam"
   PAM_MODULE_PATH "/usr/local/lib/pam/pam_duo.so"
   REALERT_FAILURE_SECONDS 72000
   REALERT_SECONDS 604800
   RELEASES_PER_PAGE 100
   SHOWN_BUILD_LOG_LINES 20
+  SHOWN_CHECK_LOG_LINES 5
   SHOWN_INSTALL_LOG_LINES 5
   STALE_CHECK_SECONDS 259200
   SWAPPED_FLAG "/var/run/pam-duo-macos-updater-swapped"
+  SWAP_WAIT_SECONDS 30
+  USER_PATHS_PATTERN
+  "/opt/homebrew|/Users/|duo-build|Cellar|/usr/local/Homebrew"
 )
 
-# The helper, which repeats three of the paths.
+# The helper, which repeats four of the paths.
 typeset -gr HELPER_FILE="${0:A:h:h}/libexec/pam-duo-macos-updater-root"
 
 typeset -gr LIB_DIR="${0:A:h:h}/lib"
 
 # The settings that depend on where the home folder and repo are, or the user.
-typeset -gra PLACED_SETTINGS=(DOMAIN HELPER_SOURCE LOG_DIR STATE_DIR TOPIC_FILE)
+typeset -gra PLACED_SETTINGS=(
+  AGENT_PLIST
+  BUILD_LOCK_FILE
+  DOMAIN
+  HELPER_SOURCE
+  LOG_DIR
+  STATE_DIR
+  TOPIC_FILE
+)
 
 source "${0:A:h}/helpers.zsh"
 source "${0:A:h}/module_helpers.zsh"
@@ -122,9 +140,10 @@ test_helper_copies() {
   local setting_name
 
   describe "lib/paths.zsh and the helper"
-  test_case "name the same module and markers"
+  test_case "name the same module, markers and OpenSSL folder"
 
-  for setting_name in CONFIRMED_FLAG PAM_MODULE_PATH SWAPPED_FLAG; do
+  for setting_name in CONFIRMED_FLAG OPENSSL_DIRECTORY PAM_MODULE_PATH \
+    SWAPPED_FLAG; do
     # When - reading the line that sets it here
     call read_setting "${setting_name}" "${LIB_DIR}/paths.zsh"
 
@@ -133,6 +152,22 @@ test_helper_copies() {
     expect_equal "${setting_name} in the helper" "${CALL_OUTPUT}" \
       "$(read_setting "${setting_name}" "${HELPER_FILE}")"
   done
+
+  return 0
+}
+
+# Tests that the build is configured for the folder the module goes in.
+test_module_folder() {
+  describe "lib/paths.zsh, on where the module goes"
+  test_case "names the same folder for the build and the install"
+
+  # When - loading both settings
+  call load_and_run 'print -r -- "${PAM_MODULE_PATH:h}"
+    print -r -- "${PAM_DIRECTORY}"'
+
+  # Then - the module is directly inside the build's folder
+  expect_equal "folders" "/usr/local/lib/pam
+/usr/local/lib/pam" "${CALL_OUTPUT}"
 
   return 0
 }
@@ -162,14 +197,18 @@ test_settings() {
 
   # When - loading it with a stand-in home
   call load_and_run 'print -rl -- "${HELPER_SOURCE}" "${LOG_DIR}" \
-    "${STATE_DIR}" "${TOPIC_FILE}" "${DOMAIN}"'
+    "${STATE_DIR}" "${TOPIC_FILE}" "${DOMAIN}" "${AGENT_PLIST}" \
+    "${BUILD_LOCK_FILE}"'
 
   # Then - the helper is this repo's, and the others follow the home folder
   expect_equal "paths" "${HELPER_FILE}
 ${SANDBOX}/home/Library/Logs/pam-duo-macos-updater
 ${SANDBOX}/home/.local/state/pam-duo-macos-updater
 ${SANDBOX}/home/.config/pam-duo-macos-updater/ntfy-topic
-gui/${EUID}" "${CALL_OUTPUT}"
+gui/${EUID}
+${SANDBOX}/home/Library/LaunchAgents/io.github.jjloneman.\
+pam-duo-macos-updater-check.plist
+${SANDBOX}/home/.local/state/pam-duo-macos-updater/lock" "${CALL_OUTPUT}"
 
   return 0
 }
@@ -205,6 +244,7 @@ test_unchangeable() {
 run_module_tests "paths" \
   test_failed_load \
   test_helper_copies \
+  test_module_folder \
   test_settings \
   test_unchangeable
 exit "$?"

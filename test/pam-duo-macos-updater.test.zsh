@@ -71,11 +71,12 @@ write_data() {
   print -r -- "$DUO_JSON" > "$SANDBOX/duo.json"
 }
 
-# Say whether a condition held.
+# Say whether a condition held, and zsh didn't warn about a variable's scope,
+# which it prints into the copy's output rather than this file's.
 expect() {
   local name=$1
   shift
-  if "$@"; then
+  if "$@" && [[ ${output:-} != *(created globally|set in enclosing scope)* ]]; then
     ((pass += 1))
     print -r -- "ok    $name"
   else
@@ -118,11 +119,11 @@ setup() {
     -e "s#^typeset -gr SWAPPED_FLAG=.*#typeset -gr SWAPPED_FLAG=$SANDBOX/fake/run/swapped#" \
     -e "s#^typeset -gr HELPER_PATH=.*#typeset -gr HELPER_PATH=$SANDBOX/libexec/pam-duo-macos-updater-root#" \
     -e "s#^typeset -gr HELPER_SOURCE=.*#typeset -gr HELPER_SOURCE=$SANDBOX/pam-duo-macos-updater-root#" \
+    -e "s#^typeset -gr HELPER_OWNER_MODE=.*#typeset -gr HELPER_OWNER_MODE=$(id -un):755#" \
     "$MODULES/paths.zsh" > "$SANDBOX/lib/paths.zsh"
-  sed -E \
-    -e 's#^path=.*#path=($path /usr/bin /bin /usr/sbin /sbin)#' \
-    -e "s#!= root:755#!= \$(id -un):755#" \
-    -e 's#\[\[ ! -t 0 \]\]#[[ -n ${FORCE_NO_TTY:-} ]]#' \
+  sed -E 's#\[\[ -t 0 \]\]#[[ -z ${FORCE_NO_TTY:-} ]]#' \
+    "$MODULES/terminal.zsh" > "$SANDBOX/lib/terminal.zsh"
+  sed -E 's#^path=.*#path=($path /usr/bin /bin /usr/sbin /sbin)#' \
     "$SOURCE" > "$SANDBOX/bin/pam-duo-macos-updater"
 
   # Stop if a patch didn't take, as the copy would then use the real module, the
@@ -130,14 +131,16 @@ setup() {
   #
   # - Each pattern matches a line that must be gone from the copies.
   if grep -E -e '^typeset -gr (PAM_MODULE_PATH|CONFIRMED_FLAG|SWAPPED_FLAG|HELPER_PATH)="' \
-    -e '^typeset -gr HELPER_SOURCE="' -e '^path=\(/usr/bin' -e '!= root:755' -e '\[\[ ! -t 0' \
-    "$SANDBOX/lib/paths.zsh" "$SANDBOX/bin/pam-duo-macos-updater" >&2; then
+    -e '^typeset -gr HELPER_SOURCE="' -e '^path=\(/usr/bin' -e 'root:755' -e '\[\[ -t 0' \
+    "$SANDBOX"/lib/*.zsh "$SANDBOX/bin/pam-duo-macos-updater" >&2; then
     print -r -- "the lines above still name real paths, so nothing was run" >&2
     exit 1
   fi
 
   # And that each path was there to patch.
   if (($(grep -cF "=$SANDBOX/" "$SANDBOX/lib/paths.zsh") != 5)) \
+    || ! grep -q '^typeset -gr HELPER_OWNER_MODE=' "$SANDBOX/lib/paths.zsh" \
+    || ! grep -qF 'FORCE_NO_TTY' "$SANDBOX/lib/terminal.zsh" \
     || ! grep -q '^path=(\$path ' "$SANDBOX/bin/pam-duo-macos-updater"; then
     print -r -- "the sandbox copy is missing a patched path, so nothing was run" >&2
     exit 1
@@ -439,7 +442,14 @@ expect 'second run: lock refused' has 'another pam-duo-macos-updater is already 
 zsystem flock -u $held_lock
 
 print -- '--- verify_module, on real files'
-sed -n "1,/^# Make sure there's somewhere to keep state/p" "$SANDBOX/bin/pam-duo-macos-updater" | sed '$d' > "$SANDBOX/bin/functions.zsh"
+
+# Everything but the last two lines, which run it.
+sed '/^main "\$@"$/,$d' "$SANDBOX/bin/pam-duo-macos-updater" > "$SANDBOX/bin/functions.zsh"
+if ! grep -q '^main() {' "$SANDBOX/bin/functions.zsh" \
+  || (($(wc -l < "$SANDBOX/bin/pam-duo-macos-updater") - $(wc -l < "$SANDBOX/bin/functions.zsh") != 2)); then
+  print -r -- "couldn't cut the functions out of the script" >&2
+  exit 1
+fi
 
 print -- '--- to_seconds'
 seconds_of() {
@@ -780,7 +790,7 @@ mkdir -p "$SANDBOX/R&D <x>"
 cp "$SANDBOX/bin/functions.zsh" "$SANDBOX/R&D <x>/functions.zsh"
 output=$(env -i HOME="$SANDBOX/R&D <x>" PATH=/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh -f -c "
   source '$SANDBOX/R&D <x>/functions.zsh'
-  write_plist '$SANDBOX/escaped.plist'
+  write_plist '$SANDBOX/escaped.plist' \"\$SCRIPT_PATH\"
 " 2>&1)
 code=$?
 expect 'plist with & and < in paths: written' status_is 0

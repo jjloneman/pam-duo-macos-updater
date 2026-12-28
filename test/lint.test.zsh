@@ -24,37 +24,29 @@ source "${0:A:h}/lint_helpers.zsh"
 
 # Tests that unconverted code is let off style rules, and nothing more.
 #
-# - The files root runs are widened to both, or helper_sources_nothing would
-#   have nothing to say about either.
+# - The files root runs are widened to it, or helper_sources_nothing would have
+#   nothing to say about it.
 test_exemptions() {
-  local exempt_file
+  local exempt_file="test/pam-duo-macos-updater.test.zsh"
   local long_comment="${(r:90::x:):-# }"
 
   describe "zsh-lint.config.zsh, exemptions"
 
-  # Setup - bad files at both exempt paths, checked with this repo's config
+  # Setup - a bad file at the exempt path, checked with this repo's config
   make_probe_root
-  mkdir -- "${PROBE_ROOT}/bin" "${PROBE_ROOT}/test"
+  mkdir -- "${PROBE_ROOT}/test"
   cp -- "${REPO_ROOT}/zsh-lint.config.zsh" "${PROBE_ROOT}"
-  print -r -- "ROOT_RUN_FILES=(bin/* test/*)" \
+  print -r -- "ROOT_RUN_FILES=(test/*)" \
     >> "${PROBE_ROOT}/zsh-lint.config.zsh"
-
-  for exempt_file in bin/pam-duo-macos-updater \
-    test/pam-duo-macos-updater.test.zsh; do
-    print -rl -- "${long_comment}" "source ./other" "echo hello" "if true" \
-      > "${PROBE_ROOT}/${exempt_file}"
-  done
-
+  print -rl -- "${long_comment}" "source ./other" "echo hello" "if true" \
+    > "${PROBE_ROOT}/${exempt_file}"
   run_lint --no-git --root "${PROBE_ROOT}"
 
-  for exempt_file in bin/pam-duo-macos-updater \
-    test/pam-duo-macos-updater.test.zsh; do
-    test_case "still checks ${exempt_file} for what matters"
+  test_case "still checks the imported harness for what matters"
 
-    # When/Then - only the rules it isn't exempt from report it
-    expect_equal "rules" "comment_width helper_sources_nothing zsh_syntax" \
-      "$(list_reported_rules "${exempt_file}")"
-  done
+  # When/Then - only the rules it isn't exempt from report it
+  expect_equal "rules" "comment_width helper_sources_nothing zsh_syntax" \
+    "$(list_reported_rules "${exempt_file}")"
 
   return 0
 }

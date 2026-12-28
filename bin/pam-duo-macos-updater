@@ -1,6 +1,15 @@
 #!/bin/zsh -f
+emulate -R zsh
+setopt no_short_loops no_unset pipe_fail typeset_silent \
+  warn_create_global warn_nested_var
+unset CDPATH
 
-# Keep the Duo PAM module that approves sudo, and its private OpenSSL, patched.
+# Use the system's tools whatever PATH says, so Homebrew's or anything else's
+# can't change a check's result; Homebrew is only here for `brew info`.
+path=(/usr/bin /bin /usr/sbin /sbin /opt/homebrew/bin)
+hash -r
+
+# Keeps the Duo PAM module that approves sudo, and its private OpenSSL, patched.
 #
 # - Neither comes from Homebrew, because nothing sudo loads may depend on files
 #   this user can write, so `update` can't patch them on its own.
@@ -64,22 +73,17 @@
 #
 # See https://github.com/jjloneman/pam-duo-macos-updater for how it works.
 
-# Stop a pipeline on any failure, and treat an unset variable as an error.
-setopt pipe_fail no_unset
-
-# Use the system's tools whatever PATH says, so Homebrew's or anything else's
-# can't change a check's result; Homebrew is only here for `brew info`.
-path=(/usr/bin /bin /usr/sbin /sbin /opt/homebrew/bin)
-
 # Compare dotted versions numerically, so 3.5.10 is newer than 3.5.9.
 autoload -Uz is-at-least
 
 # Hold a lock for as long as this process lives.
 zmodload zsh/system
 
-# This script, resolved, which the launchd job runs, and the modules beside it.
-readonly SCRIPT_PATH=${0:A}
-readonly LIB_DIR=${SCRIPT_PATH:h:h}/lib
+# The modules, found from this script's own real path.
+typeset -gr LIB_DIR="${0:A:h:h}/lib"
+
+# This script, resolved, which the launchd job runs.
+typeset -gr SCRIPT_PATH="${0:A}"
 
 # Load every module by name, so a missing one stops here rather than partway
 # through an install.
@@ -91,784 +95,145 @@ readonly LIB_DIR=${SCRIPT_PATH:h:h}/lib
 #
 # - With no `alert` to call, a daily job that stops here only logs why. `auto`
 #   and `status` stop here too, so they say so at once.
-for module_name in alerts daily_check downloads durations logging pam_module \
-  paths releases reports; do
-  if ! source "$LIB_DIR/$module_name.zsh"; then
+for module_name in alerts build daily_check downloads durations helper install \
+  launchd logging pam_module paths releases reports status terminal update \
+  verify; do
+  if ! source "${LIB_DIR}/${module_name}.zsh"; then
     print -r -u2 -- "pam-duo-macos-updater: couldn't load" \
-      "$LIB_DIR/$module_name.zsh"
+      "${LIB_DIR}/${module_name}.zsh"
     exit 1
   fi
 done
 
-# The build's temporary directory, removed when this script exits.
-typeset -g build_dir=""
+# Prints how to run this script.
+print_usage() {
+  print -r -- "Usage: pam-duo-macos-updater" \
+    "auto|build|check|install|rebuild|status"
+  print -r -- "       pam-duo-macos-updater install-helper"
+  print -r -- "       build, rebuild: [--ignore-moratorium] [--reinstall]"
 
-# Rebuild if a release is ready, called by `update`.
-#
-# - A Mac with no module isn't using Duo, which isn't a problem: `update` may
-#   run on Macs that don't.
-#
-# - Returns 1 on any failure, so `update` can say so while carrying on.
-#
-# - Of the problems left from earlier, it reports only a daily job that has
-#   stopped succeeding, and OpenSSL's series ending, which doesn't fail it. It
-#   checks the helper too, but only when there's a release to install.
-auto() {
-  # Nothing to keep patched without a module.
-  [[ -e $PAM_MODULE_PATH ]] || return 0
-
-  # Set to 1 by a warning that shouldn't stop the rest of this.
-  local failed=0
-
-  # Warn if the daily job isn't watching, as alerts then won't arrive.
-  warn_if_unmonitored || failed=1
-
-  # Find out what's installed and available.
-  load_release_state "$(moratorium_cutoff)" || return 1
-
-  # Choose the newest versions allowed.
-  choose_targets || return 1
-
-  # Say what's being held back, so the wait is visible.
-  report_held_releases
-
-  # Warn if the supported OpenSSL series is close to ending.
-  warn_if_series_ending
-
-  # Nothing is ready, so this run is finished.
-  if ! is_update_ready; then
-    print -r -- "Duo module is up to date: OpenSSL $installed_openssl," \
-      "duo_unix $installed_duo"
-    return $failed
-  fi
-
-  # Something is ready, so build, install, and prove it.
-  rebuild_now || return 1
-  return $failed
+  return 0
 }
 
-# Build the chosen versions, and verify the result, without installing it.
+# Runs a subcommand.
 #
-# - Sets build_dir; the module ends up at $build_dir/pam_duo.so.
-build_module() {
-  # Name the build log passed in.
-  local log=$1
+# - It takes the subcommand, then whether each of the two options was given, as
+#   `true` or `false`.
+run_subcommand() {
+  if ((${#} != 3)); then
+    fail "run_subcommand needs a subcommand and two options"
 
-  # List build logs, newest first, then delete all but the most recent.
-  local -a build_logs
-  build_logs=("$LOG_DIR"/build-*.log(Nom))
-  rm -f -- "${(@)build_logs[KEPT_BUILD_LOGS+1,-1]}"
-
-  # Keep the build beside this script's state, where the free space was checked.
-  build_dir=$(mktemp -d "$STATE_DIR/build.XXXXXX")
-
-  # mktemp failing leaves nowhere to work.
-  if [[ -z $build_dir || ! -d $build_dir ]]; then
-    fail "couldn't create a build directory in $STATE_DIR"
     return 1
   fi
 
-  # Name the tarballs and where OpenSSL's headers and libraries will land.
-  local openssl_tarball=$build_dir/openssl-$target_openssl.tar.gz
-  local duo_tarball=$build_dir/duo_unix-$target_duo.tar.gz
-  local openssl_root=$build_dir/openssl-staged/usr/local/duo-openssl
+  case "${1}" in
+    auto)
+      update_if_ready
+      ;;
+    build | rebuild)
+      build_or_rebuild "$@"
+      ;;
+    check)
+      run_daily_check
+      ;;
+    install)
+      install_agent "${SCRIPT_PATH}"
+      ;;
+    install-helper)
+      install_helper
+      ;;
+    status)
+      show_status
+      ;;
+    *)
+      print_usage >&2
 
-  # Look up each checksum, which the download below must match.
-  local openssl_checksum duo_checksum
-  openssl_checksum=$(fetch_openssl_checksum "$target_openssl") || return 1
-  duo_checksum=$(fetch_duo_checksum "$target_duo") || return 1
+      return 2
+      ;;
+  esac
 
-  # Download and check OpenSSL.
-  print -r -- "Downloading OpenSSL $target_openssl..."
-  download_verified \
-    "$OPENSSL_DOWNLOAD_URL/${openssl_tarball:t:r:r}/${openssl_tarball:t}" \
-    "$openssl_checksum" "$openssl_tarball" || return 1
-
-  # Download and check Duo.
-  print -r -- "Downloading duo_unix $target_duo..."
-  download_verified "$DUO_DOWNLOAD_URL/duo_unix-$target_duo.tar.gz" \
-    "$duo_checksum" "$duo_tarball" || return 1
-
-  # Unpack both next to their tarballs.
-  run_step "$log" "$build_dir" tar zxf "$openssl_tarball" || return 1
-  run_step "$log" "$build_dir" tar zxf "$duo_tarball" || return 1
-
-  # Build OpenSSL so that every path compiled in is root-owned.
-  #
-  # - --openssldir is why OpenSSL's config can't come from a user-writable file.
-  #
-  # - no-module and no-engine drop support for loading extra code.
-  print -r -- "Building OpenSSL, which takes about a minute..."
-  local openssl_source=$build_dir/openssl-$target_openssl
-  run_step "$log" "$openssl_source" ./Configure darwin64-arm64-cc no-shared \
-    no-module no-engine no-tests --prefix=/usr/local/duo-openssl \
-    --openssldir=/etc/duo/ssl || return 1
-  run_step "$log" "$openssl_source" make "-j$(sysctl -n hw.ncpu)" build_libs \
-    || return 1
-
-  # Copy only the headers and libraries into the staging folder.
-  run_step "$log" "$openssl_source" make install_dev \
-    "DESTDIR=$build_dir/openssl-staged" || return 1
-
-  # Build Duo against that OpenSSL.
-  print -r -- "Building duo_unix..."
-  local duo_source=$build_dir/duo_unix-$target_duo
-  run_step "$log" "$duo_source" ./configure --with-pam=/usr/local/lib/pam \
-    --prefix=/usr/local --sysconfdir=/etc/duo "--with-openssl=$openssl_root" \
-    || return 1
-
-  # macOS declares strftime_l in xlocale.h, which Duo doesn't include.
-  run_step "$log" "$duo_source" make 'CPPFLAGS=-include xlocale.h' || return 1
-
-  # Move the module out of the source tree, to a path that's easy to pass on.
-  if ! cp "$duo_source/pam_duo/.libs/pam_duo.so" "$build_dir/pam_duo.so"; then
-    fail "the build finished, but produced no pam_duo.so; see $log"
-    return 1
-  fi
-
-  # Refuse a module that doesn't pass every check.
-  print -r -- "Verifying the module..."
-  verify_module "$build_dir/pam_duo.so" || return 1
+  return "$?"
 }
 
-# Run the daily check, and alert if the check itself fails.
-check() {
-  # Note when this started, as launchd's log has no timestamps of its own.
-  log "check starting"
-
-  # Run the real work; a failure must reach the phone.
-  if ! check_versions; then
-    # Alert with why, at most daily, and fail so launchd records it too.
-    alert check-failed "Daily check failed: $last_error" \
-      "$REALERT_FAILURE_SECONDS"
-    return 1
-  fi
-
-  # It worked, so any earlier failure alert is over.
-  rm -f "$STATE_DIR/alerted-check-failed"
-
-  # Record the success, which `update` and `status` use to spot a dead job.
-  date +%s > "$STATE_DIR/last-check-success"
-
-  # Say how it ended, for the log.
-  log "check finished"
-}
-
-# Succeed if the root-owned helper is safe and matches this repo's copy.
+# Takes this script's lock, held until the process exits.
 #
-# - Root runs it after a Duo approval, so a difference needs a person's review.
-helper_is_current() {
-  # A missing helper means installs can't run.
-  if [[ ! -e $HELPER_PATH ]]; then
-    fail "$HELPER_PATH is missing: run pam-duo-macos-updater install-helper"
-    return 1
-  fi
-
-  # Anything this user could write would defeat the point of the copy.
-  if [[ $(stat -f '%Su:%Lp' "$HELPER_PATH") != root:755 ||
-  $(stat -f '%Su:%Lp' "${HELPER_PATH:h}") != root:755 ]]; then
-    fail "$HELPER_PATH and its folder must be owned by root, mode 755"
-    return 1
-  fi
-
-  # A difference is either a change waiting for review, or tampering.
-  if ! cmp -s "$HELPER_SOURCE" "$HELPER_PATH"; then
-    fail "$HELPER_PATH differs from the repo: run pam-duo-macos-updater install-helper"
-    return 1
-  fi
-}
-
-# Create the launchd job, and load it fresh.
-install_agent() {
-  # Create the directories launchd and this script write to.
-  mkdir -p "$LOG_DIR" "$STATE_DIR" || return 1
-
-  # Agents are per-machine and generated, so they aren't in the repo.
-  local plist=$HOME/Library/LaunchAgents/$AGENT_LABEL.plist
-
-  # Write the job's settings, as launchd reads nothing else.
-  write_plist "$plist" || return 1
-
-  # Ignore the error when it isn't loaded yet.
-  launchctl bootout "$DOMAIN/$AGENT_LABEL" 2> /dev/null
-
-  # Check the file is well formed before handing it to launchd.
-  if ! plutil -lint -s "$plist"; then
-    fail "generated an invalid $plist"
-    return 1
-  fi
-
-  # Load it; it runs at its next scheduled hour.
-  if ! launchctl bootstrap "$DOMAIN" "$plist"; then
-    fail "launchd refused to load $plist"
-    return 1
-  fi
-
-  # Say what happened and how to look at it.
-  print -r -- "Installed $AGENT_LABEL; see: pam-duo-macos-updater status"
-}
-
-# Show changes to the helper, then install it as root after a Duo approval.
-install_helper() {
-  # Installing takes an approval, which needs someone at a terminal.
-  if [[ ! -t 0 ]]; then
-    fail "installing needs a terminal, for the Duo approval"
-    return 1
-  fi
-
-  # There must be something to install.
-  if [[ ! -r $HELPER_SOURCE ]]; then
-    fail "$HELPER_SOURCE is missing"
-    return 1
-  fi
-
-  # Nothing to do if the installed copy is already right.
-  if helper_is_current 2> /dev/null; then
-    print -r -- "$HELPER_PATH is already current."
-    return 0
-  fi
-
-  # Show what root would be about to run, so it can be reviewed first.
-  if [[ -e $HELPER_PATH ]]; then
-    diff -u "$HELPER_PATH" "$HELPER_SOURCE"
-  fi
-
-  # The approval is the review: its push names this install.
-  print -r -- "Approve this Duo push to install the helper as root:"
-
-  # Create the folder, owned by root.
-  if ! sudo install -d -o root -g wheel -m 755 "${HELPER_PATH:h}"; then
-    fail "couldn't create ${HELPER_PATH:h}"
-    return 1
-  fi
-
-  # -S replaces the file atomically, so nothing runs a half-written copy.
-  if ! sudo install -S -o root -g wheel -m 755 "$HELPER_SOURCE" \
-    "$HELPER_PATH"; then
-    fail "couldn't install $HELPER_PATH"
-    return 1
-  fi
-
-  # Prove the result, rather than assuming it.
-  helper_is_current || return 1
-  print -r -- "Installed $HELPER_PATH."
-}
-
-# Install a verified module with root, then prove sudo works with it.
-#
-# - The helper swaps the module, then stays in the foreground until sudo
-#   succeeds or it times out, and restores the old module if it doesn't.
-#
-# - The proof sets SUDO_ASKPASS to /usr/bin/false and uses -A, so the password
-#   can't stand in for Duo: only a real approval passes.
-install_module() {
-  # Name the arguments: the verified module, and the build log.
-  local module=$1 log=$2
-
-  # Record its checksum, so root can refuse anything changed since verifying.
-  local checksum
-  checksum=$(sha256_of "$module") || return 1
-
-  # Forget any recent approval, so starting an install always takes a new one.
-  sudo -k
-
-  # Authenticate up front, so the helper can start without a prompt.
-  print -r -- "Approve this Duo push to install the new module:"
-  if ! sudo -v; then
-    fail "sudo authentication failed, so nothing was installed"
-    return 1
-  fi
-
-  # Name this run, so a marker left by an earlier one can't be mistaken for it.
-  local run_id=$$.$(date +%s)
-
-  # Start the helper in the background, while the timestamp is fresh.
-  sudo -n "$HELPER_PATH" "$module" "$checksum" "$run_id" >> "$log" 2>&1 &
-  local root_pid=$!
-
-  # Wait for the swap, or for the root process to stop early; it runs as root,
-  # so ps is used here, as kill -0 would be refused.
-  local waited=0
-  while ! swap_is_done "$run_id" && ps -p "$root_pid" > /dev/null \
-    && ((waited < 30)); do
-    sleep 1
-    ((waited += 1))
-  done
-
-  # Without the swap there's nothing to prove, so report how it ended; wait
-  # blocks until it finishes, in case it's only slow.
-  if ! swap_is_done "$run_id"; then
-    local early_status=0
-    wait "$root_pid" || early_status=$?
-    report_helper_failure "$early_status" "$log"
-    return 1
-  fi
-
-  # Forget the earlier approval, so the next sudo has to use the new module.
-  sudo -k
-
-  # Prove it with Duo alone, as the password can't stand in here.
-  print -r -- "Approve this second push to prove the new module works:"
-  SUDO_ASKPASS=/usr/bin/false sudo -A /usr/bin/touch "$CONFIRMED_FLAG" \
-    || print -r -u2 -- "pam-duo-macos-updater: approval failed; waiting for the rollback"
-
-  # Wait for the helper's verdict, and report anything but success.
-  local root_status=0
-  wait "$root_pid" || root_status=$?
-  if ((root_status != 0)); then
-    report_helper_failure "$root_status" "$log"
-    return 1
-  fi
-
-  # Confirm the file in place really is the one that was verified.
-  local installed_checksum
-  installed_checksum=$(sha256_of "$PAM_MODULE_PATH") || return 1
-  if [[ $installed_checksum != "$checksum" ]]; then
-    fail "$PAM_MODULE_PATH isn't the module just verified: test sudo now"
-    return 1
-  fi
-}
-
-# Check what a build needs, so it fails now rather than minutes in.
-preflight() {
-  # OpenSSL is configured for this exact architecture.
-  if [[ $(uname -m) != arm64 ]]; then
-    fail "the build only targets arm64, not $(uname -m)"
-    return 1
-  fi
-
-  # Without the Command Line Tools, these commands open a dialog and hang.
-  if ! xcode-select -p > /dev/null 2>&1; then
-    fail "the Command Line Tools are missing: run xcode-select --install"
-    return 1
-  fi
-
-  # Every tool used below must be there.
-  local tool
-  for tool in cc curl file jq make nm otool perl shasum strings tar; do
-    if ! whence "$tool" > /dev/null; then
-      fail "$tool is missing, and the build needs it"
-      return 1
-    fi
-  done
-
-  # df -g reports whole gigabytes; field 4 of its last line is what's free.
-  local free_gb
-  free_gb=$(df -g "$STATE_DIR" | awk 'END { print $4 }')
-  if ((free_gb < MIN_FREE_GB)); then
-    fail "only ${free_gb} GB is free, and a build needs $MIN_FREE_GB GB"
-    return 1
-  fi
-}
-
-# Build, verify, install, and prove a new module right now.
-#
-# - Takes a lock, so two runs can't build or swap at the same time.
-rebuild_now() {
-  # Installing takes approvals, which need someone at a terminal.
-  if [[ ! -t 0 ]]; then
-    fail "installing needs a terminal, for the Duo approvals"
-    return 1
-  fi
-
-  # Fail now, rather than minutes into a build.
-  preflight || return 1
-
-  # Without a safe helper, there's no point building anything.
-  helper_is_current || return 1
-  take_lock || return 1
-
-  # Keep each build's log, named by when it started.
-  local log=$LOG_DIR/build-$(date +%Y%m%d-%H%M%S).log
-
-  # Say what's happening, as this takes minutes.
-  print -r -- "$(describe_targets). Build log: $log"
-
-  # Build and verify before touching anything.
-  build_module "$log" || return 1
-
-  # Install, then prove it.
-  install_module "$build_dir/pam_duo.so" "$log" || return 1
-
-  # The alerts about this update are over.
-  rm -f -- "$STATE_DIR"/alerted-update-ready-*(N)
-
-  # Report the result.
-  log "installed OpenSSL $target_openssl and duo_unix $target_duo"
-}
-
-# Print the versions, the daily job, and most problems needing attention.
-#
-# - It doesn't check for a release that's no longer listed, which shows only
-#   once the daily check finds it, in its log lines or as a standing alert.
-#
-# - It doesn't check for a missing ntfy topic file either, which shows only in
-#   those log lines, and only when an alert was due.
-#
-# - Returns 1 for a failed lookup, an unreadable module, a daily job that has
-#   stopped succeeding, a helper problem, or an install that never finished.
-#
-# - Standing alerts, a failed last run and OpenSSL's series ending are printed,
-#   but don't change what it returns.
-status() {
-  # A Mac with no module has nothing else to report.
-  if [[ ! -e $PAM_MODULE_PATH ]]; then
-    print -r -- "$PAM_MODULE_PATH is not installed"
-    return 0
-  fi
-
-  # Set to 1 by the problems listed above, not by every one it prints.
-  local failed=0
-
-  # Report the module, which works with no network.
-  if read_module_versions "$PAM_MODULE_PATH"; then
-    print -r -- "installed: OpenSSL $module_openssl, duo_unix $module_duo"
-  else
-    failed=1
-  fi
-
-  # Report what's available, which needs the network.
-  if load_release_state "$(moratorium_cutoff)" && choose_targets; then
-    print -r -- "newest allowed: OpenSSL $target_openssl, duo_unix $target_duo"
-    report_held_releases
-    warn_if_series_ending
-  else
-    failed=1
-  fi
-
-  # Report the daily job's state and last result, one tab into launchd's output.
-  print -r -- "--- $AGENT_LABEL"
-  launchctl print "$DOMAIN/$AGENT_LABEL" 2> /dev/null \
-    | grep -E $'^\t(state|runs|last exit code) =' \
-    | sed 's/^[[:space:]]*//'
-
-  # Warn if it isn't loaded, or hasn't succeeded lately.
-  warn_if_unmonitored || failed=1
-
-  # Report a helper that's missing, unsafe, or different.
-  helper_is_current || failed=1
-
-  # Report an install that never finished.
-  if [[ -e $SWAPPED_FLAG ]]; then
-    print -r -- "WARNING: an install didn't finish, so test sudo now"
-    failed=1
-  fi
-
-  # Show any alerts still standing.
-  local marker
-  for marker in "$STATE_DIR"/alerted-*(N); do
-    print -r -- "ALERT standing: ${marker:t:s/alerted-/}"
-  done
-
-  # Show the end of the daily job's log.
-  print -r -- "--- $LOG_DIR/check.log"
-  tail -n 5 "$LOG_DIR/check.log" 2> /dev/null
-
-  # Fail if any problem above counted.
-  return $failed
-}
-
-# Succeed if the helper has marked the swap for this particular run.
-swap_is_done() {
-  # An unreadable marker counts as not done; a marker from another run holds
-  # a different ID, so it can't be mistaken for this one.
-  [[ -r $SWAPPED_FLAG && $(< "$SWAPPED_FLAG") == "$1" ]]
-}
-
-# Take this script's lock, held until the process exits.
+# - It must run in the main shell, as a lock taken in `$( )` ends with it.
 take_lock() {
-  # zsystem only opens an existing file, so make sure there is one.
-  local lock_file=$STATE_DIR/lock
-  if ! touch "$lock_file"; then
-    fail "couldn't create the lock file $lock_file"
+  local lock_descriptor
+
+  # zsystem only opens an existing file, so make sure there is one. A redirect
+  # here would drop a lock this process already holds, so it has to be `touch`.
+  if ! touch "${BUILD_LOCK_FILE}"; then
+    fail "couldn't create the lock file ${BUILD_LOCK_FILE}"
+
     return 1
   fi
 
   # -t 0 fails at once rather than waiting, and -f stores the file descriptor.
-  local lock_descriptor
-  if ! zsystem flock -t 0 -f lock_descriptor "$lock_file" 2> /dev/null; then
+  if ! zsystem flock -t 0 -f lock_descriptor "${BUILD_LOCK_FILE}" \
+    2> /dev/null; then
     fail "another pam-duo-macos-updater is already running"
+
     return 1
   fi
+
+  return 0
 }
 
-# Verify a module before anything as privileged as sudo loads it.
-verify_module() {
-  # Name the module to check.
-  local module=$1
-
-  # It must be for this Mac's architecture.
-  if [[ $(file -b "$module") != *arm64* ]]; then
-    fail "$module isn't an arm64 module"
-    return 1
-  fi
-
-  # Every library it loads must be one of macOS's own, skipping otool's first
-  # line, which names the module itself.
-  #
-  # - otool runs separately, as an empty result from a failed tool would look
-  #   the same as a clean one.
-  local libraries
-  if ! libraries=$(otool -L "$module"); then
-    fail "couldn't list the libraries $module loads"
-    return 1
-  fi
-  local -a user_libraries
-  user_libraries=(${(f)"$(print -r -- "$libraries" | tail -n +2 \
-    | grep -v '^[[:space:]]*/usr/lib/')"})
-  if ((${#user_libraries})); then
-    fail "$module loads libraries outside /usr/lib: ${user_libraries[*]}"
-    return 1
-  fi
-
-  # Nothing built in may point somewhere this user can write, as OpenSSL could
-  # load a config from it, and a config can load code.
-  #
-  # - strings runs separately too, for the same reason as otool above.
-  local text
-  if ! text=$(strings "$module") || [[ -z $text ]]; then
-    fail "couldn't read the text inside $module"
-    return 1
-  fi
-  local -a writable_paths
-  writable_paths=(${(f)"$(print -r -- "$text" \
-    | grep -E '/opt/homebrew|/Users/|duo-build|Cellar|/usr/local/Homebrew')"})
-  if ((${#writable_paths})); then
-    fail "$module has user-writable paths built in: ${writable_paths[1]}"
-    return 1
-  fi
-
-  # OpenSSL's config must come from the root-owned location, not any default.
-  #
-  # - grep -q would stop reading early, which pipe_fail reports as a failure.
-  local openssl_directory='OPENSSLDIR: "/etc/duo/ssl"'
-  if ! print -r -- "$text" | grep -F "$openssl_directory" > /dev/null; then
-    fail "$module's OpenSSL config isn't under /etc/duo/ssl"
-    return 1
-  fi
-
-  # It must be the versions that were asked for.
-  read_module_versions "$module" || return 1
-  if [[ $module_openssl != "$target_openssl" ||
-    $module_duo != "$target_duo" ]]; then
-    fail "$module has OpenSSL $module_openssl and duo_unix $module_duo," \
-      "not $target_openssl and $target_duo"
-    return 1
-  fi
-
-  # It must export what sudo calls; nm lists exports with a leading underscore.
-  if ! nm -gU "$module" | grep ' _pam_sm_authenticate$' > /dev/null; then
-    fail "$module doesn't export pam_sm_authenticate"
-    return 1
-  fi
-
-  # It must really load, the way sudo will load it.
-  verify_module_loads "$module" || return 1
-}
-
-# Load a module in a small test program, as sudo would.
-#
-# - Catches a module that links but won't load, before it can break sudo.
-verify_module_loads() {
-  # Name the module to load.
-  local module=$1
-
-  # Compile beside it, so the temporary files are removed with the build.
-  local tester=${module:h}/load-tester
-
-  # RTLD_NOW resolves every symbol immediately, as any failure should show now.
-  if ! cc -x c -o "$tester" - << 'EOF'; then
-#include <dlfcn.h>
-#include <stdio.h>
-
-int main(int argc, char **argv) {
-  void *handle = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
-  if (handle == NULL) {
-    fprintf(stderr, "%s\n", dlerror());
-    return 1;
-  }
-  return dlsym(handle, "pam_sm_authenticate") == NULL;
-}
-EOF
-    fail "couldn't compile the module load test"
-    return 1
-  fi
-
-  # Run it, with no inherited settings that could change what loads.
-  if ! env -i "$tester" "$module"; then
-    fail "$module doesn't load, so sudo couldn't load it either"
-    return 1
-  fi
-}
-
-# Warn if the daily job isn't watching, returning 1 if so.
-#
-# - A job that never runs can't alert about itself, so `update` and `status`
-#   have to notice instead.
-warn_if_unmonitored() {
-  # Set to 1 by any problem found.
-  local failed=0
-
-  # A job that isn't loaded never runs.
-  if ! launchctl print "$DOMAIN/$AGENT_LABEL" > /dev/null 2>&1; then
-    print -r -u2 -- "WARNING: $AGENT_LABEL isn't loaded, so no Duo alerts" \
-      "will arrive. Fix it with: pam-duo-macos-updater install"
-    failed=1
-  fi
-
-  # A job that's loaded, but failing, is just as blind.
-  local marker=$STATE_DIR/last-check-success
-  if [[ ! -r $marker ]]; then
-    # With no success on record, measure from when the job was installed, so a
-    # job that has never worked can't stay quiet forever.
-    local plist=$HOME/Library/LaunchAgents/$AGENT_LABEL.plist installed_at=0
-    [[ -e $plist ]] && installed_at=$(stat -f %m "$plist")
-    if (($(date +%s) - installed_at > STALE_CHECK_SECONDS)); then
-      print -r -u2 -- "WARNING: the daily Duo check has never succeeded." \
-        "See: pam-duo-macos-updater status"
-      failed=1
-    else
-      print -r -- "The daily Duo check hasn't succeeded yet."
-    fi
-  elif (($(date +%s) - $(< "$marker") > STALE_CHECK_SECONDS)); then
-    print -r -u2 -- "WARNING: the daily Duo check last succeeded on" \
-      "$(date -r "$(< "$marker")" +%F). See: pam-duo-macos-updater status"
-    failed=1
-  fi
-
-  # Tell the caller whether anything was wrong.
-  return $failed
-}
-
-# Write the launchd job's plist.
-write_plist() {
-  # The paths come from where the repo and home are, so escape what XML reads
-  # as markup, or a folder named with & or < breaks the plist.
-  local log_dir=${${${LOG_DIR//&/&amp;}//</&lt;}//>/&gt;}
-  local script_path=${${${SCRIPT_PATH//&/&amp;}//</&lt;}//>/&gt;}
-
-  # launchd reads nothing else, so all of the job's settings go here.
-  cat > "$1" << EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-
-<!-- Generated by pam-duo-macos-updater install; edit the script instead -->
-<plist version="1.0">
-  <dict>
-    <key>Label</key>
-    <string>$AGENT_LABEL</string>
-
-    <key>ProgramArguments</key>
-    <array>
-      <string>/bin/zsh</string>
-      <string>-f</string>
-      <string>${script_path}</string>
-      <string>check</string>
-    </array>
-
-    <key>StartCalendarInterval</key>
-    <dict>
-      <key>Hour</key>
-      <integer>$CHECK_HOUR</integer>
-    </dict>
-
-    <key>StandardOutPath</key>
-    <string>${log_dir}/check.log</string>
-
-    <key>StandardErrorPath</key>
-    <string>${log_dir}/check.log</string>
-  </dict>
-</plist>
-EOF
-}
-
-# Remove the build's temporary directory when this script exits.
+# Removes the build's temporary folder when this script exits.
 #
 # - Only the main shell does this, as a subshell exiting mustn't remove it.
+#
+# - It's the only zshexit in the script and its modules, as a second would
+#   silently replace it.
 zshexit() {
-  # Nothing to do in a subshell, or if no build started.
-  ((ZSH_SUBSHELL == 0)) || return 0
+  if ((ZSH_SUBSHELL != 0)); then
+    return 0
+  fi
 
-  # Only ever remove a directory this script created under its own state.
-  [[ $build_dir == "$STATE_DIR"/build.* && -d $build_dir ]] || return 0
+  # Only ever remove a folder this script created under its own state.
+  if [[ ${build_dir} == "${STATE_DIR}"/build.* && -d ${build_dir} ]]; then
+    rm -rf -- "${build_dir}"
+  fi
 
-  # The module has been installed or discarded by now.
-  rm -rf -- "$build_dir"
+  return 0
 }
 
-# Make sure there's somewhere to keep state and logs, or stop here and say so.
-if ! mkdir -p "$STATE_DIR" "$LOG_DIR"; then
-  print -r -u2 -- "pam-duo-macos-updater: couldn't create $STATE_DIR or $LOG_DIR"
-  exit 1
-fi
+# Reads the subcommand and options, and runs it.
+main() {
+  local ignore_moratorium=false option reinstall=false subcommand="${1:-}"
 
-# Read the subcommand, then the options for those that take any.
-command=${1:-}
-ignore_moratorium=false
-reinstall=false
-[[ $# -gt 0 ]] && shift
-for option in "$@"; do
-  case $option in
-    --ignore-moratorium) ignore_moratorium=true ;;
-    --reinstall) reinstall=true ;;
-    *)
-      print -r -u2 -- "pam-duo-macos-updater: unknown option: $option"
-      exit 2
-      ;;
-  esac
-done
+  # Make sure there's somewhere to keep state and logs.
+  if ! mkdir -p "${STATE_DIR}" "${LOG_DIR}"; then
+    fail "couldn't create ${STATE_DIR} or ${LOG_DIR}"
 
-# Dispatch on the subcommand.
-case $command in
-  auto) auto ;;
-  check) check ;;
-  install) install_agent ;;
-  install-helper) install_helper ;;
-  status) status ;;
-  build | rebuild)
-    # Reading the current state needs the module, which must already exist.
-    if [[ ! -e $PAM_MODULE_PATH ]]; then
-      fail "$PAM_MODULE_PATH isn't installed yet; follow the playbook first"
-      exit 1
-    fi
+    return 1
+  fi
 
-    # When asked to skip the moratorium, every release so far counts as old.
-    if [[ $ignore_moratorium == true ]]; then
-      print -r -- "Ignoring the $MORATORIUM_DAYS-day moratorium, as requested."
-      cutoff=$(date +%s)
-    else
-      cutoff=$(moratorium_cutoff)
-    fi
+  if ((${#} > 0)); then
+    shift
+  fi
 
-    # Find out what's installed and available, then choose the targets.
-    load_release_state "$cutoff" || exit 1
-    choose_targets || exit 1
-    report_held_releases
+  for option in "$@"; do
+    case "${option}" in
+      --ignore-moratorium)
+        ignore_moratorium=true
+        ;;
+      --reinstall)
+        reinstall=true
+        ;;
+      *)
+        fail "unknown option: ${option}"
 
-    # Stop if there's nothing to do, unless a rebuild was asked for anyway.
-    if ! is_update_ready && [[ $reinstall != true ]]; then
-      print -r -- "Already up to date: OpenSSL $installed_openssl," \
-        "duo_unix $installed_duo. Use --reinstall to rebuild anyway."
-      exit 0
-    fi
+        return 2
+        ;;
+    esac
+  done
 
-    # `rebuild` installs; `build` stops at a verified module.
-    if [[ $command == rebuild ]]; then
-      rebuild_now
-    else
-      preflight || exit 1
-      take_lock || exit 1
-      log_file=$LOG_DIR/build-$(date +%Y%m%d-%H%M%S).log
-      print -r -- "$(describe_targets). Build log: $log_file"
-      build_module "$log_file" || exit 1
-      print -r -- "Built and verified. Nothing was installed."
-    fi
-    ;;
-  *)
-    print -r -u2 -- "Usage: pam-duo-macos-updater auto|build|check|install|rebuild|status"
-    print -r -u2 -- "       pam-duo-macos-updater install-helper"
-    print -r -u2 -- "       build, rebuild: [--ignore-moratorium] [--reinstall]"
-    exit 2
-    ;;
-esac
+  run_subcommand "${subcommand}" "${ignore_moratorium}" "${reinstall}"
+
+  return "$?"
+}
+
+main "$@"
+exit "$?"
