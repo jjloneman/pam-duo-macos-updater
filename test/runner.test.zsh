@@ -35,6 +35,75 @@ run_runner() {
   return 0
 }
 
+# Tests that a test file whose log can't be read or printed fails, rather than
+# passing with its output and any warning in it lost.
+test_lost_log() {
+  local runner_errors temp_dir="${PROBE_ROOT}/lost-log"
+  local -i runner_status
+
+  describe "scripts/test.zsh, reading a test file's log"
+  test_case "fails a test file whose log is gone"
+
+  # Given - a passing test file that removes its own log
+  mkdir -p -- "${temp_dir}"
+  print -r -- "rm -f -- '${temp_dir}'/test-logs.*/1.log" \
+    > "${PROBE_ROOT}/lost.test.zsh"
+
+  # When - running it
+  TMPDIR="${temp_dir}" run_runner "${PROBE_ROOT}/lost.test.zsh"
+
+  # Then - the run fails, naming the file and why
+  expect_equal "status" "1" "${RUNNER_STATUS}"
+  expect_contains "failing file" "lost.test.zsh failed" "${RUNNER_OUTPUT}"
+  expect_contains "reason" "could not read the output of lost.test.zsh" \
+    "${RUNNER_OUTPUT}"
+
+  test_case "fails a test file whose output can't be printed"
+
+  # Given - a passing test file that prints a line
+  print -r -- "print hello" > "${PROBE_ROOT}/unprinted.test.zsh"
+
+  # When - running it with stdout closed
+  runner_errors="$(/bin/zsh -f "${TEST_RUNNER}" \
+    "${PROBE_ROOT}/unprinted.test.zsh" 2>&1 >&-)"
+  runner_status="$?"
+
+  # Then - the run fails, saying why
+  expect_equal "status" "1" "${runner_status}"
+  expect_contains "reason" "could not print the output of unprinted.test.zsh" \
+    "${runner_errors}"
+
+  return 0
+}
+
+# Tests that stdout and stderr lines keep the order they were written in.
+#
+# - It writes 10 pairs, as a copied stderr got 2 pairs right once in 200 runs,
+#   and 10 pairs never.
+test_output_order() {
+  local pair
+  local -a expected_lines=() test_lines=()
+
+  describe "scripts/test.zsh, printing a test file's output"
+  test_case "keeps stdout and stderr lines in the order written"
+
+  # Given - a test file that writes to stdout and stderr in turn
+  for pair in {1..10}; do
+    expected_lines+=("out ${pair}" "err ${pair}")
+    test_lines+=("print out ${pair}" "print err ${pair} >&2")
+  done
+
+  print -rl -- "${test_lines[@]}" > "${PROBE_ROOT}/order.test.zsh"
+
+  # When - running it
+  run_runner "${PROBE_ROOT}/order.test.zsh"
+
+  # Then - each error line follows the line written before it
+  expect_equal "output" "${(F)expected_lines}" "${RUNNER_OUTPUT}"
+
+  return 0
+}
+
 # Tests what the runner prints and returns for each test file.
 test_results() {
   describe "scripts/test.zsh, running test files"
@@ -139,6 +208,41 @@ test_stop_signal() {
   return 0
 }
 
+# Tests that a test file printing a zsh scope warning fails, though it exits 0.
+test_warnings() {
+  describe "scripts/test.zsh, finding scope warnings"
+  test_case "fails a test file that prints a warning"
+
+  # Given - a test file that creates a global
+  print -r -- "setopt warn_create_global; f() { leaked=1; }; f" \
+    > "${PROBE_ROOT}/warn.test.zsh"
+
+  # When - running it
+  run_runner "${PROBE_ROOT}/warn.test.zsh"
+
+  # Then - the run fails, and shows both the warning and why
+  expect_equal "status" "1" "${RUNNER_STATUS}"
+  expect_contains "warning" "created globally" "${RUNNER_OUTPUT}"
+  expect_contains "reason" "warn.test.zsh printed a zsh warning" \
+    "${RUNNER_OUTPUT}"
+
+  test_case "fails a test file that prints a warning's words on stdout"
+
+  # Given - a test file with those words in its normal output
+  print -r -- "print -r -- 'set in enclosing scope'" \
+    > "${PROBE_ROOT}/words.test.zsh"
+
+  # When - running it
+  run_runner "${PROBE_ROOT}/words.test.zsh"
+
+  # Then - the run fails, as one log can't tell stdout from stderr
+  expect_equal "status" "1" "${RUNNER_STATUS}"
+  expect_contains "reason" "words.test.zsh printed a zsh warning" \
+    "${RUNNER_OUTPUT}"
+
+  return 0
+}
+
 # Waits up to 10 seconds for a file to appear.
 wait_for_file() {
   if ((${#} != 1)); then
@@ -168,9 +272,12 @@ main() {
   fi
 
   typeset -g PROBE_ROOT="${probe_root}"
+  test_lost_log
+  test_output_order
   test_results
   test_signals
   test_stop
+  test_warnings
   finish_checks "runner"
 
   return "$?"
