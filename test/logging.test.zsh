@@ -53,10 +53,11 @@ test_failed_step() {
   call run_step "${log_file}" "${SANDBOX}" /bin/zsh -fc \
     'print -rl -- line-{1..25}; exit 3'
 
-  # Then - it fails with the last 20 lines, and names the log
+  # Then - it fails with the last three lines, and names the log
   expect_equal "status" "1" "${CALL_STATUS}"
-  expect_missing "line before those" $'line-5\n' "${CALL_OUTPUT}"
-  expect_contains "last 20 lines" $'line-6\n' "${CALL_OUTPUT}"
+  expect_missing "line before those" $'line-22\n' "${CALL_OUTPUT}"
+  expect_contains "last three lines" $'line-23\nline-24\nline-25\n' \
+    "${CALL_OUTPUT}"
   expect_contains "reason" "full log: ${log_file}" "${last_error}"
 
   test_case "never runs in the wrong folder"

@@ -53,7 +53,7 @@ Built and verified. Nothing was installed." "${CALL_OUTPUT}"
 
   # When/Then - the cutoff is now
   call build_or_rebuild build true false
-  expect_contains "output" "Ignoring the 7-day moratorium, as requested.
+  expect_contains "output" "Ignoring the 5-day moratorium, as requested.
 load ${FAKE_NOW}" "${CALL_OUTPUT}"
 
   return 0

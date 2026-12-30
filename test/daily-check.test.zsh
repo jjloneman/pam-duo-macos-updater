@@ -126,7 +126,7 @@ alert release-removed, every 100: A release in use is no longer listed: \
 OpenSSL 3.5.9 (false), duo_unix 2.3.0 (true)
 pam-duo-macos-updater: the helper differs
 alert helper-problem, every 100: the helper differs
-alert series-ending, every 100: OpenSSL 3.5 support ends 2030-04-08: choose \
+alert series-ending, every 100: OpenSSL 4.2 support ends 2031-05-09: choose \
 its successor in pam-duo-macos-updater
 held releases
 alert update-ready-3.5.10-2.3.0, every 100: Ready: 3.5.10, 2.3.0. Run update; \

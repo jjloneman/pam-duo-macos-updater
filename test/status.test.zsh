@@ -101,7 +101,6 @@ runs = 4
 last exit code = 0
 ALERT standing: series-ending
 --- ${LOG_DIR}/check.log
-two
 three
 four
 five

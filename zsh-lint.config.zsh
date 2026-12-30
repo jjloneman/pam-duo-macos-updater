@@ -26,9 +26,3 @@ PER_FILE_LINE_LIMITS=(libexec/pam-duo-macos-updater-root 450)
 
 # Rules only this repo has: how its records and its test files are shaped.
 LOCAL_RULE_FILES=(scripts/lint/rules_records.zsh scripts/lint/rules_tests.zsh)
-
-# The imported harness keeps its old style until its issue converts it. Never
-# add new code here.
-exempt test/pam-duo-macos-updater.test.zsh \
-  --except comment_width,helper_sources_nothing,zsh_syntax \
-  --issue https://github.com/jjloneman/pam-duo-macos-updater/issues/4
