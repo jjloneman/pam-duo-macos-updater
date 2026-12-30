@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:45:30Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
@@ -47,9 +47,10 @@ them with `EXIT_*` constants.
   a refusal by one of those restores nothing. If the restore fails, it exits `5`
   without swapping.
 - **Any other status** is unexpected, and the script says to test `sudo`.
-- **Tested, with a faked `sudo` and module paths in a sandbox:** the harness
-  checks `2` and `4` as statuses, and the modules left by `0` and `3` through
-  the script. `5`, and a real swap as root, need a real run.
+- **Tested on 2026-12-30, in a sandbox and not as root:** the
+  `test/root-helper-*.test.zsh` files check all five statuses, and the module
+  and marker each one leaves. `test/helper-handoff.test.zsh` checks what the
+  script says after `0`, `2`, `3` and `5`. A swap as root needs a real run.
 
 ## The script
 

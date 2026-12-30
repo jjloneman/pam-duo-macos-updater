@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - signals
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:19:40Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:26:09Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
@@ -28,7 +28,7 @@ verified:
 One table per module, added as each one is converted. Each row is Inference,
 from reading the code on 2026-11-11, unless it or its section says otherwise.
 Linking each row to its test, or to its reason in `test/real-only.txt`, comes
-with the harness split in issue 4.
+with issue 112.
 
 ## The helper
 
@@ -36,8 +36,12 @@ with the harness split in issue 4.
 exit codes are in [Exit codes](exit-codes.md). A failure before the swap
 refuses, unless its row below says otherwise. Every failure after it restores.
 
-The four Duo config rows tested on 2026-12-28 ran that check on its own. That
-the helper then exits `2` is read from the code.
+Every row was Tested on 2026-12-30, by running a copy of the helper in a sandbox
+as a normal user, with stand-ins for the tools it calls and a wait of 3 seconds
+rather than 180. The exception is the four Duo config rows tested on 2026-12-28,
+which ran that check on its own. That the helper then exits `2` was tested for a
+second `failmode` line and for a lone `failmode = safe`, and is read from the
+code for the rest.
 
 | Step                       | Failure                                                                                                                                         | What happens                                                                                                                                                                                             |                             Exit |
 | :------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------: |
@@ -57,11 +61,16 @@ the helper then exits `2` is read from the code.
 | Leftover swapped marker    | That restore fails                                                                                                                              | Prints `RESTORE FAILED` and keeps the marker                                                                                                                                                             |                              `5` |
 | Staging copy               | `install` fails                                                                                                                                 | Stops before anything live changes                                                                                                                                                                       |                              `2` |
 | Staging copy               | Its checksum doesn't match, or `shasum` fails                                                                                                   | Removes the copy and prints that the module changed                                                                                                                                                      |                              `2` |
-| Keeping the working module | `cp -p` fails                                                                                                                                   | Stops before anything live changes                                                                                                                                                                       |                              `2` |
-| Pending marker             | Can't be written                                                                                                                                | Stops before anything live changes                                                                                                                                                                       |                              `2` |
-| Swap                       | `mv` fails                                                                                                                                      | Clears the trap and the marker, and prints why                                                                                                                                                           |                              `2` |
+| Staging copy               | A terminate signal, which nothing traps before the swap                                                                                         | Ends at once, with the old module live and no marker. The staged copy is left behind, which issue 28 fixes                                                                                               |                            `143` |
+| Keeping the working module | `cp -p` fails                                                                                                                                   | Stops before anything live changes. The staged copy is left behind, which issue 27 fixes                                                                                                                 |                              `2` |
+| Pending marker             | Can't be written                                                                                                                                | Stops before anything live changes. The staged copy is left behind, which issue 27 fixes                                                                                                                 |                              `2` |
+| Swap                       | `mv` fails                                                                                                                                      | Clears the trap and the marker, and prints why. The staged copy is left behind, which issue 27 fixes                                                                                                     |                              `2` |
+| Swap                       | A terminate signal as the module lands                                                                                                          | Restores the last proven module                                                                                                                                                                          |                              `4` |
 | Waiting for proof          | A hangup, interrupt or terminate signal                                                                                                         | Restores the last proven module                                                                                                                                                                          |                              `4` |
+| Waiting for proof          | A quit signal                                                                                                                                   | Takes no notice, and keeps waiting                                                                                                                                                                       |                                — |
+| Waiting for proof          | Killed outright                                                                                                                                 | Leaves the unproven module live, with the swapped marker, so the daily check alerts                                                                                                                      |                            `137` |
 | Waiting for proof          | No approval within 180 seconds                                                                                                                  | Restores the last proven module                                                                                                                                                                          |                              `3` |
+| Restore                    | A signal arrives during it                                                                                                                      | Finishes the restore, unless the same signal comes twice and also reaches `cp` or `mv`, which issue 28 found makes the restore fail with `5`                                                             |   `3` or `4`, by what started it |
 | Restore                    | `cp -p` or `mv` fails                                                                                                                           | Prints `RESTORE FAILED` and keeps the swapped marker, so the daily check alerts                                                                                                                          |                              `5` |
 | Writing the run ID         | Fails after the swap                                                                                                                            | Ignores signals, prints why and restores the last proven module, as the proof could never start. The script reports this exit as no Duo approval arriving, so the reason is only in the helper\'s output | `3`, or `5` if the restore fails |
 

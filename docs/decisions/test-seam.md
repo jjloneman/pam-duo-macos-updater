@@ -14,8 +14,8 @@ tags:
   - sourcing
   - stubs
   - testing
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T13:25:54Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
   - { by: "human:jjloneman", at: "2026-12-28T13:58:43Z" }
@@ -29,6 +29,9 @@ sources:
   - id: paths
     resource: ../../lib/paths.zsh
     title: The settings
+  - id: root-helper-helpers
+    resource: ../../test/root_helper_helpers.zsh
+    title: What the root-owned helper's tests share
 ---
 
 # How tests load a module
@@ -48,12 +51,25 @@ or phone.
   - It sources `durations` and `logging` as they are, since neither reaches
     anything real.
   - **Rejected: run the whole script for every test.** It would show each
-    message as a user sees it, but most failures can't be caused from outside,
-    and the imported harness, which does this, ran 63% of the script's lines
-    (Tested 2026-12-28).
-  - **Rejected: put fake commands first on `PATH`.** The harness does this too.
+    message as a user sees it, but most failures can't be caused from outside.
+    The test harness imported with the tool did this, and ran 63% of the
+    script's lines (Tested 2026-12-28). [#4] replaced it.
+  - **Rejected: put fake commands first on `PATH`.** That harness did this too.
     The script sets its own `PATH`, so each copy has to have that line patched,
     and a missed patch runs the real command.
+  - A few tests still run the whole script this way, in
+    `test/whole-script.test.zsh`, for what only shows when the modules run
+    together, such as the script loading zsh's `is-at-least` for them.
+- **The root-owned helper is run whole, as a sandbox copy,** with stand-in tools
+  first on its `PATH`.[^root-helper-helpers]
+  - What matters there is what each failure or signal leaves in place, which
+    only a whole run shows. Its failures can be caused from outside, as nearly
+    every step is a command.
+  - A missed patch can't reach a real path. `replace_lines` stops the test file
+    unless each line it replaces is there exactly once, and each stand-in
+    refuses a path outside the sandbox.
+  - The stand-ins send the signals themselves, while the helper waits for them,
+    so no test guesses when to.
 - **`lib/paths.zsh` holds every path, address, limit and security setting the
   modules use,** so a test replaces them in one place.[^paths]
   - A module's test never sources it. `test/module_helpers.zsh` sets the same
@@ -109,9 +125,11 @@ or phone.
      `typeset -gr`. The helper's expected owner is one, `HELPER_OWNER_MODE`.
   3. Patch the `path=` line in the copy of the script, as fake commands on
      `PATH` are otherwise skipped and the real `sudo`, `curl` and `launchctl`
-     run. Patch the check for a terminal in the copy's `lib/terminal.zsh`. The
-     imported harness's `setup` does both.
-  4. Check that every patch took, and stop if one didn't.
+     run. `replace_script_lines` in `test/whole_script_helpers.zsh` does this
+     and the step above. Patch the check for a terminal in the copy's
+     `lib/terminal.zsh` where a probe needs one.
+  4. Check that every patch took, and stop if one didn't, as `replace_lines`
+     does.
   5. Keep the functions-only copy of the script in the sandbox's `bin/`, cut
      from its `main "$@"` line on.
   6. Use the new names:
@@ -135,5 +153,8 @@ or phone.
 
 [^paths]: The settings.
 
+[^root-helper-helpers]: What the root-owned helper's tests share.
+
+[#4]: https://github.com/jjloneman/pam-duo-macos-updater/issues/4
 [#18]: https://github.com/jjloneman/pam-duo-macos-updater/issues/18
 [#19]: https://github.com/jjloneman/pam-duo-macos-updater/issues/19

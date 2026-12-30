@@ -12,8 +12,8 @@ tags:
   - shell
   - shellcheck
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T15:39:24Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
@@ -403,9 +403,8 @@ above, or says what it rests on.
 - **OKF frontmatter is present, and every record is listed in its `index.md`**
   (Inference, keeps the bundles usable).
 
-The imported harness is exempt from the style rules in `zsh-lint.config.zsh`,
-until issue 4 converts it. An exemption for a missing file fails lint
-(Inference).
+No file is exempt from these rules in `zsh-lint.config.zsh`. An exemption for a
+missing file fails lint (Inference).
 
 Left to review, because a script can't judge them (Inference):
 
@@ -446,8 +445,9 @@ These come from the project's plan, not a test (Inference, 2026-11-06).
 - **shfmt:** not run. The closing of its bug rests on the upstream issue and
   changelog.
 - **The formatter:** only the forms listed were tried.
-- **Signals:** EXIT traps on signals, `TRAPINT` and `zsystem flock` weren't
-  exercised. Issue 4's signal sweep covers the helper.
+- **Signals:** `TRAPINT` wasn't exercised. The helper's signal traps and its
+  `zsystem flock` were, on 2026-12-30, by `test/root-helper-signals.test.zsh`
+  and `test/root-helper-refusals.test.zsh`.
 - **`is-at-least`:** run only on dotted versions, not on empty or malformed
   values.
 - **`/etc/zshenv` under `-f`:** rests on the manual, and wasn't tested because
