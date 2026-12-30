@@ -17,14 +17,30 @@ hash -r
 # - Test files share only read-only fixtures, and each makes its own scratch
 #   folders, so they can run at once. Each one's output is printed in order
 #   once it ends.
+#
+# - `--filter <text>` runs only the files whose name contains the text, and
+#   `--time-limit <seconds>` sets how long each may take. Flags go first.
 
-# Inside a function, $0 is the function's name, so capture this here.
+# How many seconds each test file may take, unless `--time-limit` says.
+#
+# - The slowest take about 10 seconds alone (2026-12-30). The rest is room for
+#   a slow CI runner, or a busy Mac running every file at once.
+typeset -gri DEFAULT_TIME_LIMIT=300
+
+# Inside a function, $0 is the function's name, so capture paths here.
+typeset -gr OPTIONS_LIB="${0:A:h}/coverage/options.zsh"
+
+# How long a timed-out file has to clean up between TERM and KILL, in the
+# hundredths of a second zselect takes.
+typeset -gri STOP_GRACE=200
+
+# The folder holding every test file.
 typeset -gr TEST_DIR="${0:A:h:h}/test"
 
 # The folder holding each test file's output until it's printed.
 typeset -g TEST_LOG_DIR=""
 
-# The background job running each test file, in the order they started.
+# The background job supervising each test file, in the order they started.
 typeset -ga TEST_PIDS=()
 
 # Prints each test file's output in order, and counts the ones that failed.
@@ -38,6 +54,11 @@ collect_test_files() {
     test_status="$?"
 
     if ! print_test_log "${test_file:t}" "${TEST_LOG_DIR}/${index}.log"; then
+      test_status=1
+    fi
+
+    if [[ -e ${TEST_LOG_DIR}/${index}.timeout ]]; then
+      print -r -- "${test_file:t} timed out (${TEST_TIME_LIMIT} seconds)" >&2
       test_status=1
     fi
 
@@ -121,16 +142,78 @@ print_test_log() {
   return 0
 }
 
+# Runs one test file, given with a marker to make if it reaches the time limit.
+#
+# - It runs as its own job, so it stops the watchdog as soon as the file ends,
+#   not once the runner collects it. By then another process could have the
+#   file's ID, and the watchdog would stop that.
+#
+# - A background job in a script starts with INT and QUIT ignored, which every
+#   process it runs would inherit, so a test's signals would act differently
+#   here than when run alone. The file's job restores them first.
+run_test_file() {
+  local -i test_pid test_status watchdog_pid
+
+  # Without this, each nested job would run at a lower priority again.
+  setopt local_options no_bg_nice
+
+  {
+    trap - INT QUIT
+    /bin/zsh -f "${1}"
+  } &
+
+  test_pid="$!"
+
+  # The watchdog must not hold the log, or the runner's output, open.
+  stop_after_limit "${test_pid}" "${2}" > /dev/null 2>&1 &
+  watchdog_pid="$!"
+
+  wait "${test_pid}"
+  test_status="$?"
+
+  # After a timeout, the watchdog still has to stop what the file left.
+  if [[ ! -e ${2} ]]; then
+    kill -TERM "${watchdog_pid}" 2> /dev/null
+  fi
+
+  wait "${watchdog_pid}"
+
+  return "${test_status}"
+}
+
+# Sends a signal to each process given, and to all their descendants.
+#
+# - Every tree is listed before anything is stopped, as a stopped parent's
+#   children are moved to another parent and can't be found from it.
+signal_process_trees() {
+  if ((${#} == 0)); then
+    print -r -- "signal_process_trees needs a signal" >&2
+
+    return 2
+  fi
+
+  local process_id
+  local -aU tree_pids=()
+
+  for process_id in "${@[2,-1]}"; do
+    tree_pids+=("${(@f)$(list_process_tree "${process_id}")}")
+  done
+
+  tree_pids=("${(@)tree_pids:#}")
+
+  if ((${#tree_pids} > 0)); then
+    kill -s "${1}" -- "${tree_pids[@]}" 2> /dev/null
+  fi
+
+  return 0
+}
+
 # Starts each test file in the background, keeping its output in a log.
 #
 # - Never copy stderr to a second file with another redirect. zsh's multios
 #   does that in a process the shell doesn't wait for, so the runner once
 #   missed warnings by reading that file too early, and printed lines out of
 #   order.
-#
-# - A background job in a script starts with INT and QUIT ignored, which every
-#   process it runs would inherit, so a test's signals would act differently
-#   here than when run alone. Each job restores them first.
 start_test_files() {
   local log_dir test_file
   local -i index=0
@@ -145,71 +228,73 @@ start_test_files() {
 
   for test_file in "$@"; do
     index=$((index + 1))
-    {
-      trap - INT QUIT
-      /bin/zsh -f "${test_file}"
-    } > "${log_dir}/${index}.log" 2>&1 &
-
+    run_test_file "${test_file}" "${log_dir}/${index}.timeout" \
+      > "${log_dir}/${index}.log" 2>&1 &
     typeset -ga TEST_PIDS=("${TEST_PIDS[@]}" "$!")
   done
 
   return 0
 }
 
-# Stops every test file still running, and whatever each one started.
+# Stops a test file at the time limit, given its process ID and the marker.
 #
-# - Background jobs in a script ignore SIGINT, so without this an interrupted
-#   run would leave its test files running.
+# - zselect is a builtin, so stopping this job leaves no `sleep` behind.
 #
-# - The whole tree is listed before anything is stopped, as a stopped parent's
-#   children are moved to another parent and can't be found from it.
-stop_test_files() {
-  local test_pid
-  local -a tree_pids=()
+# - KILL lists the trees again, to catch what a trap started, from every ID in
+#   the first list, as a child can outlive the parent that led to it.
+stop_after_limit() {
+  local -a tree_pids
+  local -i waited_seconds=0
 
-  for test_pid in "${TEST_PIDS[@]}"; do
-    tree_pids+=("${(@f)$(list_process_tree "${test_pid}")}")
+  while ((waited_seconds < TEST_TIME_LIMIT)); do
+    zselect -t 100
+    waited_seconds=$((waited_seconds + 1))
   done
 
-  tree_pids=("${(@)tree_pids:#}")
-
-  if ((${#tree_pids} > 0)); then
-    kill -TERM -- "${tree_pids[@]}" 2> /dev/null
-  fi
+  : > "${2}"
+  tree_pids=("${(@f)$(list_process_tree "${1}")}")
+  kill -TERM -- "${tree_pids[@]}"
+  zselect -t "${STOP_GRACE}"
+  signal_process_trees KILL "${tree_pids[@]}"
 
   return 0
 }
 
 # Runs the test files, and fails if any of them does.
 main() {
-  local -a test_files
-
-  test_files=("$@")
-
-  if ((${#test_files} == 0)); then
-    test_files=("${TEST_DIR}"/*.test.zsh(N))
+  if ! read_test_options "${DEFAULT_TIME_LIMIT}" "$@"; then
+    return 2
   fi
 
-  if ((${#test_files} == 0)); then
-    print -r -- "no test files found in ${TEST_DIR}" >&2
-
+  if ! choose_test_files "${TEST_DIR}"/*.test.zsh(N); then
     return 1
   fi
 
-  if ! start_test_files "${test_files[@]}"; then
+  if ! start_test_files "${TEST_FILES[@]}"; then
     return 1
   fi
 
-  collect_test_files "${test_files[@]}"
+  collect_test_files "${TEST_FILES[@]}"
 
   return "$?"
 }
 
-# Removes the output folder however the run ends.
+if ! zmodload zsh/zselect; then
+  print -r -- "could not load zsh/zselect" >&2
+  exit 1
+fi
+
+if ! source "${OPTIONS_LIB}"; then
+  print -r -- "could not load ${OPTIONS_LIB}" >&2
+  exit 1
+fi
+
+# Removes the output folder however the run ends. A signal also stops the test
+# files, as background jobs in a script ignore SIGINT and would run on.
 trap 'if [[ -n ${TEST_LOG_DIR} ]]; then rm -rf -- "${TEST_LOG_DIR:?}"; fi' EXIT
-trap 'stop_test_files; exit 129' HUP
-trap 'stop_test_files; exit 130' INT
-trap 'stop_test_files; exit 143' TERM
+trap 'signal_process_trees TERM "${TEST_PIDS[@]}"; exit 129' HUP
+trap 'signal_process_trees TERM "${TEST_PIDS[@]}"; exit 130' INT
+trap 'signal_process_trees TERM "${TEST_PIDS[@]}"; exit 143' TERM
 
 main "$@"
 exit "$?"

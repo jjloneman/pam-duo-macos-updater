@@ -185,6 +185,28 @@ test_run_failures() {
   return 0
 }
 
+# Tests the flags coverage shares with the test runner.
+test_runner_flags() {
+  describe "coverage.zsh, given the test runner's flags"
+  test_case "applies the filter and the time limit"
+
+  # Given - a test file that hangs, beside the fixture's own
+  copy_fixture
+  print -r -- "sleep 60" > "${PROBE_ROOT}/test/hang.test.zsh"
+
+  # When/Then - filtering two named files for the other one passes
+  run_coverage --filter demo test/demo.test.zsh test/hang.test.zsh
+  expect_equal "filtered status" "0" "${COVERAGE_STATUS}"
+
+  # When/Then - filtering for the hanging one with a short limit fails
+  run_coverage --time-limit 1 --filter hang
+  expect_equal "timed-out status" "1" "${COVERAGE_STATUS}"
+  expect_contains "message" "hang.test.zsh timed out (1 seconds)" \
+    "${COVERAGE_OUTPUT}"
+
+  return 0
+}
+
 # Tests which files can be traced, and how.
 test_target_files() {
   describe "coverage.zsh, choosing files to trace"
@@ -247,6 +269,7 @@ main() {
   test_report
   test_report_variants
   test_run_failures
+  test_runner_flags
   test_target_files
   test_targets
   remove_probe_root
