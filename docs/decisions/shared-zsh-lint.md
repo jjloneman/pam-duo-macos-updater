@@ -15,11 +15,12 @@ tags:
   - pre-commit
   - pre-push
   - zsh
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
   - { by: "human:jjloneman", at: "2026-12-28T13:58:43Z" }
+  - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
 ---
 
 # Where the zsh linter lives
