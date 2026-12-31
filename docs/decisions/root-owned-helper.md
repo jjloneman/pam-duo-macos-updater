@@ -14,8 +14,10 @@ tags:
   - sudo
   - tampering
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T06:24:49Z" }
-verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
 ---
 
 # Why the helper is root-owned
@@ -93,8 +95,7 @@ This is the plan for the code arriving in issues 2 and 3.
 
 ## Not verified
 
-- This repo's copy of the helper doesn't exist yet, so nothing above has been
-  run from this repo as of 2026-11-06.
-- The refusal branches for a held lock, a missing module, an unsafe OpenSSL
-  folder and a failed swap had no test running them as of 2026-11-06. Issue 4
-  covers them.
+- This repo's copy of the helper hasn't been run as root as of 2026-12-30.
+  `test/root-helper-*.test.zsh` run it as a normal user in a sandbox, including
+  its refusals for a held lock, a missing module, an unsafe OpenSSL folder and a
+  failed swap.

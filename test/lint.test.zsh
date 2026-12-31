@@ -22,35 +22,6 @@ typeset -gr SOURCE_ROOT="${COVERAGE_REPO_ROOT:-${REPO_ROOT}}"
 source "${0:A:h}/helpers.zsh"
 source "${0:A:h}/lint_helpers.zsh"
 
-# Tests that unconverted code is let off style rules, and nothing more.
-#
-# - The files root runs are widened to it, or helper_sources_nothing would have
-#   nothing to say about it.
-test_exemptions() {
-  local exempt_file="test/pam-duo-macos-updater.test.zsh"
-  local long_comment="${(r:90::x:):-# }"
-
-  describe "zsh-lint.config.zsh, exemptions"
-
-  # Setup - a bad file at the exempt path, checked with this repo's config
-  make_probe_root
-  mkdir -- "${PROBE_ROOT}/test"
-  cp -- "${REPO_ROOT}/zsh-lint.config.zsh" "${PROBE_ROOT}"
-  print -r -- "ROOT_RUN_FILES=(test/*)" \
-    >> "${PROBE_ROOT}/zsh-lint.config.zsh"
-  print -rl -- "${long_comment}" "source ./other" "echo hello" "if true" \
-    > "${PROBE_ROOT}/${exempt_file}"
-  run_lint --no-git --root "${PROBE_ROOT}"
-
-  test_case "still checks the imported harness for what matters"
-
-  # When/Then - only the rules it isn't exempt from report it
-  expect_equal "rules" "comment_width helper_sources_nothing zsh_syntax" \
-    "$(list_reported_rules "${exempt_file}")"
-
-  return 0
-}
-
 # Tests that the linter and the formatter agree on which files are zsh.
 #
 # - A file only the formatter knows would never be linted, and one only the
@@ -164,7 +135,6 @@ main() {
     test_rule_fixture "${fixture_path:t}"
   done
 
-  test_exemptions
   test_formatter_agrees
   test_repo_passes
   finish_checks "lint"

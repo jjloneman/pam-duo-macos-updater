@@ -10,7 +10,7 @@ hash -r
 # helper swapped the module for this run and said it was proven.
 #
 # - The stand-in sudo plays the helper too, in the background, as the real one
-#   runs. What the helper itself does is the harness's to test.
+#   runs. test/helper-handoff.test.zsh runs the real one.
 
 typeset -gr LIB_DIR="${0:A:h:h}/lib"
 

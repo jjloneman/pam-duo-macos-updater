@@ -14,11 +14,12 @@ tags:
   - testing
   - zsh
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T18:30:44Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:31:58Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
   - { by: "human:jjloneman", at: "2026-12-28T18:52:25Z" }
+  - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
 ---
 
 # Fixes found in review
@@ -82,8 +83,9 @@ These were the most serious, because a broken check looked like a clean run.
 ## Found in issue 2
 
 Five reviews of the coverage tool, the test runner and the import found these.
-Coverage rows are verified by `test/coverage.test.zsh`, and the plist and
-sandbox rows by the harness.
+Coverage rows are verified by `test/coverage.test.zsh`, and the plist row by
+`test/launchd.test.zsh`. The harness in these sections was one test file
+imported with the tool, which issue 4 replaced with a test file per subject.
 
 | What failed                                                                                                                                                                              | What prevents it now                                                                                                                        |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -97,7 +99,7 @@ sandbox rows by the harness.
 | The runner printed a file's stdout and stderr as two blocks                                                                                                                              | Each file has one log, which its stdout and stderr both go to directly, as [issue 74's section](#found-in-issue-74) says                    |
 | A `(pattern)` case line counted as a statement                                                                                                                                           | Inside a case block, a `(word)` line with nothing after it but `;;` is structure, and elsewhere it's a subshell                             |
 | Coverage would insert zsh into a non-zsh script under `bin/` or `libexec/`                                                                                                               | Only `lib/*.zsh` and files with a zsh shebang are traced                                                                                    |
-| Two harness runs at once shared one fixed sandbox and cleared each other's                                                                                                               | The harness makes its own with `mktemp`, and removes it on exit                                                                             |
+| Two harness runs at once shared one fixed sandbox and cleared each other's                                                                                                               | Each test file makes its own with `mktemp`, and removes it on exit                                                                          |
 | Test files started as background jobs inherited ignored SIGINT, so their signals acted differently than when run alone                                                                   | Each job restores INT and QUIT first, which `test/runner.test.zsh` checks                                                                   |
 | A run stopped by TERM exited 130, as if interrupted                                                                                                                                      | TERM exits 143 and INT 130                                                                                                                  |
 | The runner's interrupt check could send TERM before the traps were set                                                                                                                   | It waits for the slow test file to start                                                                                                    |
@@ -148,9 +150,10 @@ Planning the switch to the shared linter found these.
 
 - **A lint rule for the traps is planned** in the shared linter, in
   [jj-kit#294].
-- **The imported harness still traps only `EXIT`,** so a stopped run leaves its
-  sandbox folder (tested 2026-12-27). It keeps its old style until issue 4
-  splits it.
+- **The imported harness trapped only `EXIT`,** so a stopped run left its
+  sandbox folder (tested 2026-12-27). Issue 4 removed it, and the tests that
+  replaced it use `test/module_helpers.zsh`, which traps `HUP`, `INT` and `TERM`
+  too, and removes the folder.
 
 ## Found in issue 74
 
@@ -178,6 +181,22 @@ sometimes passed a test file that had printed a scope warning.
   rarer.
 - **No lint rule added:** `scripts/test.zsh` was the only file with two
   redirects of one output, and the order check fails if they come back there.
+
+## Found in issue 4
+
+Replacing the harness showed tests and guards that could pass without checking
+anything.
+
+| What failed                                                                                                                                                | What prevents it now                                                                                                                              |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Eight stand-in settings in `test/module_helpers.zsh` held the real values, so a module that wrote one out instead of reading its setting would have passed | Each differs from the real one, and `test/paths.test.zsh` fails, by name, on any that matches                                                     |
+| A test function moved in its file was left out of the list at the end, so it never ran and the file still passed                                           | `run_module_tests` fails when the file defines a `test_*` function it wasn't given. Taking one out of a list failed that file (tested 2026-12-30) |
+| A test file that hung would have held up the whole run with no message                                                                                     | The runner stops each file at a time limit and names it, which `test/runner-options.test.zsh` checks                                              |
+| The check that the helper's copy names no real path saw only double-quoted ones                                                                            | It sees a path however it's quoted, and `test/root-helper-arguments.test.zsh` adds one of each kind                                               |
+| The whole-script tests' copy of the script could have run the real `sudo` or `launchctl`                                                                   | `test/whole_script_helpers.zsh` puts refusals of both first on its path, and fails a test that calls one                                          |
+
+- **No lint rule added:** each is checked by running the tests, which also
+  covers a value or a list that's built as it runs.
 
 ## Why
 

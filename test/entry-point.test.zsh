@@ -167,6 +167,62 @@ ${SANDBOX}/home/.local/state/pam-duo-macos-updater" "${CALL_OUTPUT}"
   return 0
 }
 
+# Tests that the caller's PATH doesn't choose the tools.
+test_path() {
+  local copy="${SANDBOX}/copy" tools="${SANDBOX}/tools"
+  local inherited_path="${SANDBOX}/tools:/usr/bin:/bin"
+
+  describe "bin/pam-duo-macos-updater, given a PATH"
+  test_case "never runs a tool from the caller's PATH"
+
+  # Given - a fake of the mkdir the script calls, found first on that PATH
+  make_stub_copy "${copy}" 'show_status() { print -r -- "${PATH}" }'
+  mkdir -- "${SANDBOX}/home" "${tools}"
+  print -rl -- '#!/bin/sh' "echo ran >> '${SANDBOX}/fake-ran'" \
+    'exec /bin/mkdir "$@"' > "${tools}/mkdir"
+  chmod 755 "${tools}/mkdir"
+  call env "PATH=${inherited_path}" mkdir "${SANDBOX}/made"
+  expect_equal "fake, called directly" "ran" \
+    "$(read_if_present "${SANDBOX}/fake-ran")"
+  rm -f -- "${SANDBOX}/fake-ran"
+
+  # When - running the script with that PATH
+  call env -i "HOME=${SANDBOX}/home" "PATH=${inherited_path}" /bin/zsh -f \
+    "${copy}/bin/pam-duo-macos-updater" status
+
+  # Then - the fake never ran, and nothing from the caller's PATH is left
+  expect_equal "status" "0" "${CALL_STATUS}"
+  expect_equal "fake" "" "$(read_if_present "${SANDBOX}/fake-ran")"
+  expect_equal "path" "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin" \
+    "${CALL_OUTPUT}"
+
+  return 0
+}
+
+# Tests a call to run_subcommand that a change to main could get wrong.
+test_subcommand_arguments() {
+  local argument_list
+  local copy="${SANDBOX}/copy"
+
+  describe "run_subcommand"
+  test_case "refuses the wrong number of arguments"
+
+  for argument_list in "auto" "auto false false false"; do
+    # Given - a run that calls it with too few, or too many
+    make_stub_copy "${copy}" "show_status() { run_subcommand ${argument_list} }"
+
+    # When - running it
+    call run_script "${copy}/bin/pam-duo-macos-updater" status
+
+    # Then - it says what it needs, and runs nothing
+    expect_equal "${argument_list}, status" "1" "${CALL_STATUS}"
+    expect_equal "${argument_list}, output" "pam-duo-macos-updater: \
+run_subcommand needs a subcommand and two options" "${CALL_OUTPUT}"
+  done
+
+  return 0
+}
+
 # Tests that each subcommand runs its own function, once.
 test_subcommands() {
   local arguments subcommand
@@ -208,5 +264,7 @@ run_module_tests "entry point" \
   test_locations \
   test_modules \
   test_options \
+  test_path \
+  test_subcommand_arguments \
   test_subcommands
 exit "$?"

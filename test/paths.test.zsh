@@ -213,6 +213,44 @@ ${SANDBOX}/home/.local/state/pam-duo-macos-updater/lock" "${CALL_OUTPUT}"
   return 0
 }
 
+# Tests that no stand-in setting is the same as the real one.
+#
+# - Some once were, so a module that wrote the value out passed its tests.
+test_stand_ins() {
+  local print_settings="print -rl --" setting_name
+  local -a real_values same_settings setting_names
+  local -i setting_index
+
+  setting_names=(${(f)"$(list_setting_names)"})
+
+  describe "test/module_helpers.zsh, standing in for lib/paths.zsh"
+  test_case "gives every setting a value that isn't the real one"
+
+  # Given - code that prints every real setting, in order
+  for setting_name in "${setting_names[@]}"; do
+    print_settings+=" \"\${${setting_name}}\""
+  done
+
+  # When - loading them
+  call load_and_run "${print_settings}"
+  real_values=("${(@f)CALL_OUTPUT}")
+
+  for setting_index in {1..${#setting_names}}; do
+    setting_name="${setting_names[setting_index]}"
+
+    # One the modules never read has no stand-in, so it's empty here.
+    if [[ ${(P)setting_name-} == "${real_values[setting_index]-}" ]]; then
+      same_settings+=("${setting_name}")
+    fi
+  done
+
+  # Then - each has a real value, and none is the stand-in's
+  expect_equal "real values" "${#setting_names}" "${#real_values}"
+  expect_equal "same as the real ones" "" "${same_settings[*]}"
+
+  return 0
+}
+
 # Tests that the environment and later code can't change a setting.
 test_unchangeable() {
   local setting_name
@@ -246,5 +284,6 @@ run_module_tests "paths" \
   test_helper_copies \
   test_module_folder \
   test_settings \
+  test_stand_ins \
   test_unchangeable
 exit "$?"

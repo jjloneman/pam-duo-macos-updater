@@ -16,24 +16,8 @@ typeset -gr REPO_ROOT="${0:A:h:h}"
 # Order: this reads REPO_ROOT, so it has to follow it.
 typeset -gr TEST_RUNNER="${REPO_ROOT}/scripts/test.zsh"
 
-typeset -g PROBE_ROOT=""
-typeset -g RUNNER_OUTPUT=""
-typeset -gi RUNNER_STATUS=0
-
 source "${0:A:h}/helpers.zsh"
-
-# Runs the runner on the named test files, keeping its output and status.
-run_runner() {
-  local runner_output
-  local -i runner_status
-
-  runner_output="$(/bin/zsh -f "${TEST_RUNNER}" "$@" 2>&1)"
-  runner_status="$?"
-  typeset -g RUNNER_OUTPUT="${runner_output}"
-  typeset -gi RUNNER_STATUS="${runner_status}"
-
-  return 0
-}
+source "${0:A:h}/runner_helpers.zsh"
 
 # Tests that a test file whose log can't be read or printed fails, rather than
 # passing with its output and any warning in it lost.
@@ -243,35 +227,9 @@ test_warnings() {
   return 0
 }
 
-# Waits up to 10 seconds for a file to appear.
-wait_for_file() {
-  if ((${#} != 1)); then
-    print -r -- "wait_for_file needs a path" >&2
-
-    return 2
-  fi
-
-  local -i waited=0
-
-  while [[ ! -e ${1} && ${waited} -lt 100 ]]; do
-    sleep 0.1
-    waited=$((waited + 1))
-  done
-
-  return 0
-}
-
-# Makes the scratch folder, runs every test, then removes it.
+# Makes the scratch folder, then runs every test.
 main() {
-  local probe_root
-
-  if ! probe_root="$(mktemp -d "${${TMPDIR:-/tmp}%/}/runner-test.XXXXXX")"; then
-    print -r -- "the runner tests need a scratch folder" >&2
-
-    return 1
-  fi
-
-  typeset -g PROBE_ROOT="${probe_root}"
+  make_probe_root
   test_lost_log
   test_output_order
   test_results
@@ -285,7 +243,7 @@ main() {
 
 # Removes the scratch folder however the run ends. zsh skips EXIT on a signal
 # unless the signal's own trap exits.
-trap 'if [[ -n ${PROBE_ROOT} ]]; then rm -rf -- "${PROBE_ROOT:?}"; fi' EXIT
+trap 'remove_probe_root' EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM

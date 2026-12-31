@@ -125,15 +125,11 @@ fills:
 
 ## 📦 Status
 
-As of 2026-12-28:
+As of 2026-12-30:
 
-- **In this repo:** the tool, its root helper and their tests, imported with no
-  change in behavior and with a clean history. Also the license, these docs, the
-  formatter, lint and coverage tooling, CI, and
-  [draft records](docs/decisions/index.md).
-- **Not converted yet:** the imported test harness keeps its earlier style until
-  [issue 4](https://github.com/jjloneman/pam-duo-macos-updater/issues/4) splits
-  it up.
+- **In this repo:** the tool and its root helper, imported with a clean history,
+  and tests written here since. Also the license, these docs, the formatter,
+  lint and coverage tooling, CI, and [draft records](docs/decisions/index.md).
 - **There are no install steps,** because it hasn't been run for real from this
   repo. This section will say when that changes.
 

@@ -164,6 +164,8 @@ remove_sandbox() {
 }
 
 # Runs each test function in a scratch folder of its own, then prints totals.
+#
+# - One the list leaves out fails, as it would otherwise pass by never running.
 run_module_tests() {
   if ((${#} < 2)); then
     print -r -- "run_module_tests needs a name and test functions" >&2
@@ -173,8 +175,12 @@ run_module_tests() {
 
   local module_test
   local module_name="${1}"
+  local -a defined_tests=("${(@M)${(@ok)functions}:#test_*}")
 
   shift
+  defined_tests=("${(@)${(@)defined_tests:|argv}:#test_case}")
+  describe "${module_name}"
+  expect_equal "tests left out" "" "${defined_tests[*]}"
 
   for module_test in "$@"; do
     make_sandbox
@@ -212,8 +218,8 @@ use_test_addresses() {
   typeset -g NTFY_URL="https://ntfy.test"
   typeset -g OPENSSL_DOWNLOAD_URL="https://openssl.test/download"
   typeset -g OPENSSL_RELEASES_URL="https://openssl.test/releases"
-  typeset -g OPENSSL_SERIES="3.5"
-  typeset -g OPENSSL_SUPPORT_ENDS="2030-04-08"
+  typeset -g OPENSSL_SERIES="4.2"
+  typeset -g OPENSSL_SUPPORT_ENDS="2031-05-09"
   typeset -g USER_PATHS_PATTERN="/opt/homebrew|/Users/"
 
   return 0
@@ -227,15 +233,15 @@ use_test_limits() {
   typeset -g KEPT_BUILD_LOGS=2
   typeset -g LOOKUP_TIMEOUT_SECONDS=22
   typeset -g MIN_FREE_GB=4
-  typeset -g MORATORIUM_DAYS=7
+  typeset -g MORATORIUM_DAYS=5
   typeset -g NETWORK_RETRIES=2
-  typeset -g OPENSSL_SUPPORT_WARNING_DAYS=180
+  typeset -g OPENSSL_SUPPORT_WARNING_DAYS=90
   typeset -g REALERT_FAILURE_SECONDS=50
   typeset -g REALERT_SECONDS=100
   typeset -g RELEASES_PER_PAGE=50
-  typeset -g SHOWN_BUILD_LOG_LINES=20
-  typeset -g SHOWN_CHECK_LOG_LINES=5
-  typeset -g SHOWN_INSTALL_LOG_LINES=5
+  typeset -g SHOWN_BUILD_LOG_LINES=3
+  typeset -g SHOWN_CHECK_LOG_LINES=4
+  typeset -g SHOWN_INSTALL_LOG_LINES=2
   typeset -g STALE_CHECK_SECONDS=1000
   typeset -g SWAP_WAIT_SECONDS=3
 
@@ -250,7 +256,7 @@ use_test_paths() {
   typeset -g CONFIRMED_FLAG="${SANDBOX}/confirmed"
   typeset -g DUO_CONFIG_DIRECTORY="/test/duo"
   typeset -g DUO_PREFIX="/test/prefix"
-  typeset -g HELPER_OWNER_MODE="root:755"
+  typeset -g HELPER_OWNER_MODE="test:700"
   typeset -g HELPER_PATH="${SANDBOX}/libexec/helper"
   typeset -g HELPER_SOURCE="${SANDBOX}/repo-helper"
   typeset -g LOG_DIR="${SANDBOX}/logs"
@@ -267,6 +273,9 @@ use_test_paths() {
 
 # Sets what the modules read from `lib/paths.zsh`, none of it naming anything
 # real.
+#
+# - Each one differs from the real setting, so a module that writes a value out
+#   instead of reading its setting fails a test. test/paths.test.zsh checks it.
 use_test_settings() {
   use_test_addresses
   use_test_limits

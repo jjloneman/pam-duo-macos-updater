@@ -12,7 +12,7 @@ hash -r
 # Measures which lines of the tool's code the tests run.
 #
 # - Run from the repo root, optionally naming test files relative to it. With
-#   none, it runs every `test/*.test.zsh`.
+#   none, it runs every `test/*.test.zsh`. It takes the test runner's flags.
 #
 # - It copies the tree to a scratch folder and inserts a DEBUG trap as line 2
 #   of each file under `bin/`, `lib/` and `libexec/`, then counts every traced
@@ -26,8 +26,14 @@ hash -r
 #   `path:line: reason`, and left out of the totals.
 
 # Inside a function, $0 is the function's name, so capture this here.
-typeset -gr COVERAGE_LIB="${0:A:h}/coverage/lines.zsh"
-typeset -gr COVERAGE_TARGETS_LIB="${0:A:h}/coverage/targets.zsh"
+typeset -gr COVERAGE_LIB_DIR="${0:A:h}/coverage"
+
+# How many seconds each test file may take, unless `--time-limit` says.
+#
+# - It's four times the test runner's own limit, as tracing makes a file
+#   several times slower.
+typeset -gri DEFAULT_TIME_LIMIT=1200
+
 typeset -gr NODE_BIN_DIR="${0:A:h:h}/node_modules/.bin"
 typeset -gr TEST_RUNNER="${0:A:h}/test.zsh"
 
@@ -157,6 +163,8 @@ instrument_file() {
 #
 # - The runner fails a test that prints a scope warning, so a run that fails
 #   `pnpm test` fails here too.
+#
+# - It gets no filter, as main has already applied it.
 run_tests() {
   if ((${#} < 2)); then
     print -r -- "run_tests needs a folder and test files" >&2
@@ -164,7 +172,8 @@ run_tests() {
     return 2
   fi
 
-  if ! /bin/zsh -f "${TEST_RUNNER}" "${(@)@[2,-1]/#/${1}/}" >&2; then
+  if ! /bin/zsh -f "${TEST_RUNNER}" --time-limit "${TEST_TIME_LIMIT}" \
+    "${(@)@[2,-1]/#/${1}/}" >&2; then
     return 1
   fi
 
@@ -215,17 +224,12 @@ trace_tests() {
 # Traces the tests, then reports each file's coverage.
 main() {
   local target
-  local -a test_files
 
-  test_files=("$@")
-
-  if ((${#test_files} == 0)); then
-    test_files=(test/*.test.zsh(N))
+  if ! read_test_options "${DEFAULT_TIME_LIMIT}" "$@"; then
+    return 2
   fi
 
-  if ((${#test_files} == 0)); then
-    print -r -- "found no test files to run" >&2
-
+  if ! choose_test_files test/*.test.zsh(N); then
     return 1
   fi
 
@@ -235,7 +239,7 @@ main() {
 
   read_real_only
 
-  if ! trace_tests "${test_files[@]}"; then
+  if ! trace_tests "${TEST_FILES[@]}"; then
     return 1
   fi
 
@@ -268,20 +272,13 @@ fi
 # A sourced file can stop partway and still return, so check each loaded.
 #
 # - Order: the coverage functions use lint's scanner, so it loads first.
-if ! source "${LINT_DIR}/scan.zsh"; then
-  print -r -- "could not load ${LINT_DIR}/scan.zsh" >&2
-  exit 1
-fi
-
-if ! source "${COVERAGE_LIB}"; then
-  print -r -- "could not load ${COVERAGE_LIB}" >&2
-  exit 1
-fi
-
-if ! source "${COVERAGE_TARGETS_LIB}"; then
-  print -r -- "could not load ${COVERAGE_TARGETS_LIB}" >&2
-  exit 1
-fi
+for COVERAGE_LIB in "${LINT_DIR}/scan.zsh" \
+  "${COVERAGE_LIB_DIR}"/{lines,options,targets}.zsh; do
+  if ! source "${COVERAGE_LIB}"; then
+    print -r -- "could not load ${COVERAGE_LIB}" >&2
+    exit 1
+  fi
+done
 
 # Removes the scratch copy however the run ends. zsh skips EXIT on a signal
 # unless the signal's own trap exits.

@@ -27,17 +27,27 @@ Cisco. See [README.md](README.md).
   `scripts/lint/`: the rules only this repo has.
 - `scripts/hooks/`: what the git hooks source.
 - `scripts/coverage.zsh`: the coverage tracer, with its line reading in
-  `scripts/coverage/`.
+  `scripts/coverage/`, whose `options.zsh` also reads the test runner's flags.
 - `scripts/test.zsh`: runs the named test files, or every `test/*.test.zsh`,
   side by side, printing each one's output in order. Test files must not share
   writable state.
-- `test/pam-duo-macos-updater.test.zsh`: the imported harness. It builds a
-  stand-in module from `test/fixtures/module/`, and also checks the installed
-  module where there is one.
+  - `--filter <text>` runs only the files whose name contains the text.
+  - `--time-limit <seconds>` changes how long each may take before it's stopped,
+    300 by default and 1200 under coverage, which takes both flags too.
+  - Flags go before file names.
 - `test/helpers.zsh`: shared assertions, `test/module_helpers.zsh`: a scratch
   folder, stand-in settings and refusals of real tools for the `lib/` tests, and
   `test/hook_helpers.zsh`: scratch repos and a stub pnpm for the hook tests,
   which stop the run rather than act outside their scratch folder.
+- `test/runner_helpers.zsh`: a scratch folder of small test files to run the
+  runner on.
+- `test/root_helper_helpers.zsh`: a sandbox copy of the root-owned helper to
+  run, with `test/tool_helpers.zsh`: stand-ins for the tools it calls, which
+  fail or send a signal at a chosen call.
+- `test/verify-files.test.zsh`: checks real compiled files, and the installed
+  module where there is one, which CI has none of.
+- `test/fixtures/module/`: the C source of the stand-in module that
+  `test/verify.test.zsh` compiles.
 - `test/fixtures/lint/<rule>/bad*/` and `good*/`: small trees for each of this
   repo's own lint rules, where each must pass or fail on its own, so an easy
   form can't hide a missed hard one. They're excluded from formatting, because
@@ -113,8 +123,9 @@ with its evidence. Read it before writing or reviewing zsh.
 - **An `EXIT` trap doesn't run on a signal** unless the signal's own trap exits,
   so a script that cleans up also traps `HUP`, `INT` and `TERM`.
 - **Before signalling a process in a test, wait for proof its trap is set,** not
-  for an earlier marker or a fixed sleep. The harness once sent `HUP` while the
-  helper's marker still read `pending`, so CI saw 129 rather than 4.
+  for an earlier marker or a fixed sleep. A test once sent `HUP` while the
+  helper's marker still read `pending`, so CI saw 129 rather than 4. Better, let
+  a stand-in tool the process is waiting for send it.
 - **Declare a function's locals once, before any loop.** Without
   `typeset_silent`, which the standard header sets, a `local` repeated in a loop
   prints its value, which `$( )` then captures.
@@ -150,9 +161,7 @@ lists every rule and setting.
 - **Grep-style checks can't fully parse zsh.** If a rule turns out too noisy to
   trust, move it to review and say so in the issue, rather than weakening
   others.
-- **The config's one exemption is temporary,** for the imported harness, which
-  issue 4 converts. `zsh -n`, `helper_sources_nothing`, comment width and the
-  formatter still apply. Never exempt new code.
+- **No file is exempt from a rule.** Never exempt new code.
 - **The hooks need `pnpm install` in each worktree.** `pre-commit` also refuses
   when the staged `package.json` pins another version of the linter than the one
   installed, and `pre-push` warns.
@@ -183,7 +192,12 @@ checks.
 - **A `lib/` module's test** sources the module once, at the top level, never
   `lib/paths.zsh`, and defines a stand-in for whatever else the module calls.
   [How tests load a module](docs/decisions/test-seam.md) says why.
-- **The imported harness** keeps its old shape until issue 4 splits it.
+- **The root-owned helper's tests** run a sandbox copy of it whole, as this
+  user. `replace_lines` swaps each line that names a real path, and stops the
+  file when one isn't there exactly once. A new constant with a real path in the
+  helper needs a line in `use_helper_paths`.
+- **Each bug fix adds its own case** to the test file for its stage, from
+  `set_faults` and `expect_outcome`.
 
 ## ✅ Checks
 
@@ -215,12 +229,13 @@ checks.
   - It traces `lib/*.zsh` and files under `bin/` and `libexec/` with a zsh
     shebang. It inserts a `DEBUG` trap as line 2 of each and counts lines one
     lower, so line 1 must be a shebang or a comment.
-  - Code run through `zsh -c` from a copied file isn't traced, which issue 4
-    fixes for the harness.
+  - A copy a test runs is traced only when it keeps the file's name and line
+    numbers, as `replace_lines` does, and isn't run through `zsh -c`.
   - The `DEBUG` trap doesn't fire inside a signal trap's handler, so a function
-    only a signal runs, such as the helper's `restore_and_exit`, shows as missed
-    even when a test sends that signal. A probe's `HUP` handler ran and exited
-    4, and none of its lines were traced (tested 2026-11-11).
+    only a signal runs shows as missed even when a test sends that signal. A
+    probe's `HUP` handler ran and exited 4, and none of its lines were traced
+    (tested 2026-11-11). The helper's `restore_and_exit` is traced only because
+    a failed run ID calls it too.
 - **Never bypass hooks** with `--no-verify` without the owner's approval.
 
 ## 📝 OKF records
