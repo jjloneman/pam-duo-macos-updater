@@ -27,6 +27,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "jj-kit-zsh-lint",
+    "mutate": "/bin/zsh -f scripts/mutate.zsh",
     "okf:callers": "okf init --check --no-git-config",
     "okf:check": "okf check --strict",
     "okf:index": "okf index",

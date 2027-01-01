@@ -1,0 +1,146 @@
+# The lines sudo's safety rests on, each with a change that breaks it.
+#
+# `pnpm mutate` makes each change in a scratch copy and fails unless a test
+# notices. `pnpm test` checks that every change still applies.
+#
+# An entry is six lines, with a blank line between entries:
+#
+#   name:  what the line does, different for each entry
+#   file:  a file in bin/, lib/ or libexec/
+#   in:    the function or top-level constant the line is in
+#   find:  the text to change, which must be in there exactly once
+#   with:  what to change it to, which must still parse
+#   tests: part of the names of the test files that should fail
+#
+# - A value is everything after the first colon and space.
+#
+# - When a listed line changes, change its entry too, then run `pnpm mutate`.
+#
+# - When a mutation survives, add the missing test. If only a real run could
+#   notice, take the entry out and say why in a comment here.
+
+name: helper checks the staged module's checksum
+file: libexec/pam-duo-macos-updater-root
+in: stage_module
+find: "${actual_checksum}" != "${expected_checksum}"
+with: "" != ""
+tests: root-helper
+
+name: helper marks the swap as pending first
+file: libexec/pam-duo-macos-updater-root
+in: stage_module
+find: print -r -- pending > "${SWAPPED_FLAG}"
+with: true
+tests: root-helper
+
+name: helper restores after a signal
+file: libexec/pam-duo-macos-updater-root
+in: swap_in
+find: trap "restore_and_exit ${EXIT_RESTORED_AFTER_SIGNAL}" HUP INT TERM
+with: true
+tests: root-helper
+
+name: helper ignores signals once the wait ends
+file: libexec/pam-duo-macos-updater-root
+in: wait_for_proof
+find: trap '' HUP INT TERM
+with: true
+tests: root-helper
+
+name: helper needs the proof to have arrived
+file: libexec/pam-duo-macos-updater-root
+in: wait_for_proof
+find: [[ ! -e "${CONFIRMED_FLAG}" ]]
+with: false
+tests: root-helper
+
+name: helper restores after an unfinished install
+file: libexec/pam-duo-macos-updater-root
+in: finish_earlier_install
+find: ! restore_previous
+with: false
+tests: root-helper
+
+name: helper refuses a config others can read
+file: libexec/pam-duo-macos-updater-root
+in: is_config_safe
+find: != root:wheel:600
+with: == none
+tests: root-helper
+
+name: helper refuses an OpenSSL folder others can write to
+file: libexec/pam-duo-macos-updater-root
+in: is_config_safe
+find: != root:755
+with: == none
+tests: root-helper
+
+name: helper refuses indented and long config lines
+file: libexec/pam-duo-macos-updater-root
+in: is_failmode_secure
+find: (($? != 1))
+with: ((0 != 0))
+tests: helper-config
+
+name: helper refuses other settings above failmode
+file: libexec/pam-duo-macos-updater-root
+in: is_failmode_secure
+find: grep -a -m 1 -vE "${allowed_above}" "${DUO_CONFIG}"
+with: cat "${DUO_CONFIG}"
+tests: helper-config
+
+name: helper refuses a failmode that isn't secure
+file: libexec/pam-duo-macos-updater-root
+in: is_failmode_secure
+find: grep -aE "${secure_line}"
+with: cat
+tests: helper-config
+
+name: helper refuses a second failmode
+file: libexec/pam-duo-macos-updater-root
+in: is_failmode_secure
+find: "${count}" != 1
+with: "${count}" == 0
+tests: helper-config
+
+name: script checks the installed module's checksum
+file: lib/install.zsh
+in: is_module_installed
+find: ${installed_checksum} != "${1}"
+with: "" != ""
+tests: install
+
+name: script forgets the first approval before the proof
+file: lib/install.zsh
+in: prove_module
+find: sudo -k
+with: true
+tests: install
+
+name: script checks a download's checksum
+file: lib/downloads.zsh
+in: download_verified
+find: ${actual_checksum} != "${checksum}"
+with: "" != ""
+tests: downloads
+
+name: script refuses libraries outside /usr/lib
+file: lib/verify.zsh
+in: verify_libraries
+find: grep -v '^[[:space:]]*/usr/lib/'
+with: grep -v ''
+tests: verify
+
+name: script refuses user-writable paths in a module
+file: lib/verify.zsh
+in: verify_paths
+find: grep -E "${USER_PATHS_PATTERN}"
+with: grep -v ''
+tests: verify
+
+name: script waits out the moratorium
+file: lib/releases.zsh
+in: RELEASE_FIELDS_FILTER
+find: .published <= $cutoff
+with: true
+tests: release

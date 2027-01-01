@@ -213,6 +213,7 @@ pnpm install
 pnpm check
 pnpm test
 pnpm coverage
+pnpm mutate
 pnpm okf:verify
 ```
 
@@ -224,6 +225,8 @@ pnpm okf:verify
 - **`pnpm test`** runs the tests on their own.
 - **`pnpm coverage`** runs the tests with a line tracer, and prints each file's
   coverage and missed lines.
+- **`pnpm mutate`** breaks each of a short list of safety-critical lines in a
+  scratch copy, one at a time, and fails unless a test notices.
 - **`pnpm okf:verify`** is for the owner. It lists the records that need a
   sign-off, and commits the ones they pick as verified.
 

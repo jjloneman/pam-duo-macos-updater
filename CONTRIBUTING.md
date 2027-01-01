@@ -52,6 +52,19 @@ This runs the tests with a line tracer and prints each file's coverage. Lines
 only a real run can reach go in `test/real-only.txt` with a reason, rather than
 a faked test.
 
+```sh
+pnpm mutate
+```
+
+This breaks each line listed in `test/mutations.txt` in a scratch copy, one at a
+time, and fails unless a test notices. Run it before you send a change to the
+helper in `libexec/`, or to a listed line or its tests. It takes about half a
+minute, and CI doesn't run it.
+
+- **If `pnpm test` says a mutation can't be tried,** a listed line changed.
+  Update its entry in that file, then run `pnpm mutate`.
+- **If one survives,** add the test that would have noticed.
+
 The code conventions and lint rules are in [AGENTS.md](AGENTS.md), with their
 evidence in the [zsh scripting rules](docs/references/zsh-scripting-rules.md).
 Three things that may surprise you:
