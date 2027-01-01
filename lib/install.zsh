@@ -38,6 +38,11 @@ install_module() {
     return 1
   fi
 
+  # Look again, as sudo's config may have changed during the build.
+  if ! is_touch_id_kept_out; then
+    return 1
+  fi
+
   if ! approve_install; then
     return 1
   fi
@@ -98,6 +103,10 @@ is_swap_done() {
 #
 # - SUDO_ASKPASS is /usr/bin/false and sudo gets -A, so the password can't stand
 #   in for Duo: only a real approval passes.
+#
+# - -A is also what makes Apple's Touch ID module decline, as
+#   is_touch_id_kept_out says, so it can't be swapped for another way of
+#   refusing the password.
 prove_module() {
   # Forget the earlier approval, so the next sudo has to use the new module.
   sudo -k

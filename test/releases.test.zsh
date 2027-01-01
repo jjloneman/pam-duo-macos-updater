@@ -40,8 +40,8 @@ date() {
 }
 
 # Stands in for `lib/downloads.zsh`, failing for a URL with nothing to send.
-fetch_url() {
-  local body="${RELEASES_BY_URL[${1%\?per_page=50}]:-}"
+fetch_releases() {
+  local body="${RELEASES_BY_URL[${1}]:-}"
 
   if [[ -z ${body} ]]; then
     return 22
@@ -118,6 +118,29 @@ test_failed_lookup() {
   expect_equal "status" "1" "${CALL_STATUS}"
   expect_equal "reason" "couldn't read OpenSSL's releases from GitHub" \
     "${last_error}"
+
+  return 0
+}
+
+# Tests reading what's installed again, as after a wait.
+test_installed_versions() {
+  describe "load_installed_versions"
+  test_case "reads the module again, and no release list"
+
+  # Given - what was found before another run replaced the module
+  use_newer_releases
+  call load_release_state "${FAKE_NOW}"
+  typeset -gA RELEASES_BY_URL=()
+  typeset -g module_openssl="4.2.11"
+
+  # When - reading it
+  call load_installed_versions
+
+  # Then - only what's installed changes
+  expect_equal "status" "0" "${CALL_STATUS}"
+  expect_equal "installed" "4.2.11 2.3.0" \
+    "${installed_openssl} ${installed_duo}"
+  expect_equal "latest" "4.2.11 2.4.0" "${latest_openssl} ${latest_duo}"
 
   return 0
 }
@@ -257,6 +280,7 @@ use_newer_releases() {
 run_module_tests "releases" \
   test_failed_duo_lookup \
   test_failed_lookup \
+  test_installed_versions \
   test_release_state \
   test_series_ending \
   test_unusable_answers

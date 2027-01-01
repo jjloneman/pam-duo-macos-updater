@@ -70,6 +70,12 @@ hash -r
 #
 # - build and rebuild take --ignore-moratorium, and --reinstall to rebuild even
 #   when up to date, which is also how to test the install and its rollback.
+#   Anything else after a subcommand is refused.
+#
+# - -h and --help print the usage and run nothing.
+#
+# - check waits up to an hour for a running update, and auto, build and rebuild
+#   up to 5 minutes for a check or another update.
 #
 # See https://github.com/jjloneman/pam-duo-macos-updater for how it works.
 
@@ -96,8 +102,8 @@ typeset -gr SCRIPT_PATH="${0:A}"
 # - With no `alert` to call, a daily job that stops here only logs why. `auto`
 #   and `status` stop here too, so they say so at once.
 for module_name in alerts build daily_check downloads durations helper install \
-  launchd logging pam_module paths releases reports status terminal update \
-  verify; do
+  launchd logging pam_module paths releases reports status terminal touch_id \
+  update verify; do
   if ! source "${LIB_DIR}/${module_name}.zsh"; then
     print -r -u2 -- "pam-duo-macos-updater: couldn't load" \
       "${LIB_DIR}/${module_name}.zsh"
@@ -111,6 +117,7 @@ print_usage() {
     "auto|build|check|install|rebuild|status"
   print -r -- "       pam-duo-macos-updater install-helper"
   print -r -- "       build, rebuild: [--ignore-moratorium] [--reinstall]"
+  print -r -- "       -h, --help: print this"
 
   return 0
 }
@@ -155,11 +162,60 @@ run_subcommand() {
   return "$?"
 }
 
+# Reads a subcommand's options, and runs it.
+#
+# - It takes the subcommand, then everything given after it. An option it
+#   doesn't take is refused, as ignoring one would do something other than what
+#   was asked.
+run_with_options() {
+  if ((${#} == 0)); then
+    fail "run_with_options needs a subcommand"
+
+    return 1
+  fi
+
+  local ignore_moratorium=false option reinstall=false subcommand="${1}"
+
+  shift
+
+  for option in "$@"; do
+    case "${subcommand} ${option}" in
+      "build --ignore-moratorium" | "rebuild --ignore-moratorium")
+        ignore_moratorium=true
+        ;;
+      "build --reinstall" | "rebuild --reinstall")
+        reinstall=true
+        ;;
+      *)
+        # q- quotes only what needs it, so an empty option can be seen.
+        fail "no such command: ${subcommand} ${(q-)option}"
+        print_usage >&2
+
+        return 2
+        ;;
+    esac
+  done
+
+  run_subcommand "${subcommand}" "${ignore_moratorium}" "${reinstall}"
+
+  return "$?"
+}
+
 # Takes this script's lock, held until the process exits.
+#
+# - It takes how many seconds to wait for another run to let go of it. zsystem
+#   returns 2 once that has passed, and 1 for anything else that went wrong.
 #
 # - It must run in the main shell, as a lock taken in `$( )` ends with it.
 take_lock() {
+  if ((${#} != 1)); then
+    fail "take_lock needs a number of seconds to wait"
+
+    return 1
+  fi
+
   local lock_descriptor
+  local -i lock_status=1
 
   # zsystem only opens an existing file, so make sure there is one. A redirect
   # here would drop a lock this process already holds, so it has to be `touch`.
@@ -169,15 +225,26 @@ take_lock() {
     return 1
   fi
 
-  # -t 0 fails at once rather than waiting, and -f stores the file descriptor.
-  if ! zsystem flock -t 0 -f lock_descriptor "${BUILD_LOCK_FILE}" \
-    2> /dev/null; then
-    fail "another pam-duo-macos-updater is already running"
+  # Only another run's lock is worth waiting for, not a file that can't be used.
+  if [[ -f ${BUILD_LOCK_FILE} && -w ${BUILD_LOCK_FILE} ]]; then
+    # -t 0 fails at once rather than waiting, and -f stores the descriptor.
+    if zsystem flock -t 0 -f lock_descriptor "${BUILD_LOCK_FILE}" \
+      2> /dev/null; then
+      return 0
+    fi
 
-    return 1
+    log "waiting up to ${1} seconds for another run to finish"
+    zsystem flock -t "${1}" -f lock_descriptor "${BUILD_LOCK_FILE}"
+    lock_status="$?"
   fi
 
-  return 0
+  if ((lock_status == 2)); then
+    fail "another run still holds the lock"
+  elif ((lock_status != 0)); then
+    fail "couldn't take the lock ${BUILD_LOCK_FILE}"
+  fi
+
+  return "$((lock_status != 0))"
 }
 
 # Removes the build's temporary folder when this script exits.
@@ -199,9 +266,22 @@ zshexit() {
   return 0
 }
 
-# Reads the subcommand and options, and runs it.
+# Prints the usage if it's asked for, or makes the folders a run needs and runs
+# the subcommand.
 main() {
-  local ignore_moratorium=false option reinstall=false subcommand="${1:-}"
+  # Asking for help wins over anything else given, and runs nothing.
+  if [[ -n ${argv[(re)--help]:-}${argv[(re)-h]:-} ]]; then
+    print_usage
+
+    return 0
+  fi
+
+  if [[ ${1:-} == -* ]]; then
+    fail "put the subcommand before ${1}"
+    print_usage >&2
+
+    return 2
+  fi
 
   # Make sure there's somewhere to keep state and logs.
   if ! mkdir -p "${STATE_DIR}" "${LOG_DIR}"; then
@@ -210,27 +290,7 @@ main() {
     return 1
   fi
 
-  if ((${#} > 0)); then
-    shift
-  fi
-
-  for option in "$@"; do
-    case "${option}" in
-      --ignore-moratorium)
-        ignore_moratorium=true
-        ;;
-      --reinstall)
-        reinstall=true
-        ;;
-      *)
-        fail "unknown option: ${option}"
-
-        return 2
-        ;;
-    esac
-  done
-
-  run_subcommand "${subcommand}" "${ignore_moratorium}" "${reinstall}"
+  run_with_options "${1:-}" "${(@)argv[2,-1]}"
 
   return "$?"
 }

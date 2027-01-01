@@ -229,9 +229,11 @@ use_test_addresses() {
 use_test_limits() {
   typeset -g ALERT_TIMEOUT_SECONDS=11
   typeset -g CHECK_HOUR=6
+  typeset -g CHECK_LOCK_WAIT_SECONDS=13
   typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
   typeset -g KEPT_BUILD_LOGS=2
   typeset -g LOOKUP_TIMEOUT_SECONDS=22
+  typeset -g MAX_RELEASE_PAGES=3
   typeset -g MIN_FREE_GB=4
   typeset -g MORATORIUM_DAYS=5
   typeset -g NETWORK_RETRIES=2
@@ -244,6 +246,7 @@ use_test_limits() {
   typeset -g SHOWN_INSTALL_LOG_LINES=2
   typeset -g STALE_CHECK_SECONDS=1000
   typeset -g SWAP_WAIT_SECONDS=3
+  typeset -g UPDATE_LOCK_WAIT_SECONDS=12
 
   return 0
 }
@@ -265,8 +268,11 @@ use_test_paths() {
   typeset -g PAM_DIRECTORY="/test/pam"
   typeset -g PAM_MODULE_PATH="${SANDBOX}/pam_duo.so"
   typeset -g STATE_DIR="${SANDBOX}/state"
+  typeset -g SUDO_CONFIG_FILE="${SANDBOX}/sudo"
+  typeset -g SUDO_LOCAL_CONFIG_FILE="${SANDBOX}/sudo_local"
   typeset -g SWAPPED_FLAG="${SANDBOX}/swapped"
   typeset -g TOPIC_FILE="${SANDBOX}/topic"
+  typeset -g TOUCH_ID_MODULE_PATH="${SANDBOX}/pam_tid.so.2"
 
   return 0
 }

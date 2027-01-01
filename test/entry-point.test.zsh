@@ -7,7 +7,9 @@ path=(/usr/bin /bin /usr/sbin /sbin)
 hash -r
 
 # Proves the script finds and loads every module, or stops before doing
-# anything, then reads its options, runs one subcommand, and cleans up.
+# anything, then runs one subcommand, and cleans up.
+#
+# - test/entry-point-options.test.zsh has the options it reads.
 #
 # - Every run is of a copy, with the scratch folder as its home. It's given a
 #   subcommand that doesn't exist, which prints the usage and exits 2, or one
@@ -125,41 +127,19 @@ test_modules() {
   return 0
 }
 
-# Tests the options, and what's refused.
-test_options() {
+# Tests a home folder that nothing can be added to.
+test_no_folders() {
   local copy="${SANDBOX}/copy"
-  local script="${copy}/bin/pam-duo-macos-updater"
 
-  describe "bin/pam-duo-macos-updater, reading options"
-  make_stub_copy "${copy}" ""
-  mkdir -- "${SANDBOX}/home"
-  test_case "passes both options on, in either order"
-
-  # When/Then - neither, one, then both
-  call run_script "${script}" build
-  expect_equal "neither" "build_or_rebuild: build false false" "${CALL_OUTPUT}"
-  call run_script "${script}" rebuild --reinstall
-  expect_equal "one" "build_or_rebuild: rebuild false true" "${CALL_OUTPUT}"
-  call run_script "${script}" build --reinstall --ignore-moratorium
-  expect_equal "both" "build_or_rebuild: build true true" "${CALL_OUTPUT}"
-
-  test_case "refuses an unknown option or subcommand"
-
-  # When/Then - nothing runs
-  call run_script "${script}" status --force
-  expect_equal "option's status" "2" "${CALL_STATUS}"
-  expect_equal "option's output" \
-    "pam-duo-macos-updater: unknown option: --force" "${CALL_OUTPUT}"
-  call run_script "${script}" statuses
-  expect_equal "subcommand's status" "2" "${CALL_STATUS}"
-  expect_contains "subcommand's output" "Usage: " "${CALL_OUTPUT}"
-
+  describe "bin/pam-duo-macos-updater, with nowhere to keep anything"
   test_case "stops when it can't make its folders"
 
-  # When/Then - a file is where its home should be
-  rm -rf -- "${SANDBOX}/home"
+  # Given - a file where its home should be
+  make_stub_copy "${copy}" ""
   : > "${SANDBOX}/home"
-  call run_script "${script}" status
+
+  # When/Then - it stops before the subcommand
+  call run_script "${copy}/bin/pam-duo-macos-updater" status
   expect_equal "status" "1" "${CALL_STATUS}"
   expect_contains "message" "pam-duo-macos-updater: couldn't create \
 ${SANDBOX}/home/.local/state/pam-duo-macos-updater" "${CALL_OUTPUT}"
@@ -220,6 +200,17 @@ test_subcommand_arguments() {
 run_subcommand needs a subcommand and two options" "${CALL_OUTPUT}"
   done
 
+  test_case "needs a subcommand to read options for"
+
+  # Given - a run that reads options with none
+  make_stub_copy "${copy}" "show_status() { run_with_options }"
+
+  # When/Then - it says so
+  call run_script "${copy}/bin/pam-duo-macos-updater" status
+  expect_equal "no subcommand, status" "1" "${CALL_STATUS}"
+  expect_equal "no subcommand, output" "pam-duo-macos-updater: \
+run_with_options needs a subcommand" "${CALL_OUTPUT}"
+
   return 0
 }
 
@@ -263,7 +254,7 @@ run_module_tests "entry point" \
   test_broken_modules \
   test_locations \
   test_modules \
-  test_options \
+  test_no_folders \
   test_path \
   test_subcommand_arguments \
   test_subcommands

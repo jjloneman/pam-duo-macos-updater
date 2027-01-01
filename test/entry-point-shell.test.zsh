@@ -6,8 +6,10 @@ unset CDPATH
 path=(/usr/bin /bin /usr/sbin /sbin)
 hash -r
 
-# Proves what the script's own shell must get right for its modules: the lock,
-# the cleanup, and that together the modules define everything they call, once.
+# Proves what the script's own shell must get right for its modules: the
+# cleanup, and that together the modules define everything they call, once.
+#
+# - test/lock.test.zsh has the lock.
 #
 # - Each run is of a copy whose `status` or `check` is replaced by a scenario.
 
@@ -128,73 +130,8 @@ test_functions() {
   return 0
 }
 
-# Tests that only one run at a time holds the lock.
-test_lock() {
-  local copy="${SANDBOX}/copy"
-  local script="${copy}/bin/pam-duo-macos-updater"
-
-  describe "take_lock"
-  test_case "refuses a second run until the first ends"
-
-  # Given - a run that starts another while it holds the lock
-  make_stub_copy "${copy}" 'run_daily_check() {
-    if take_lock; then
-      print -r -- "second got it"
-    else
-      return 1
-    fi
-  }
-  show_status() {
-    if take_lock; then
-      print -r -- "first got it"
-    fi
-
-    /bin/zsh -f "${SCRIPT_PATH}" check
-    print -r -- "second ended with $?"
-  }'
-
-  # When - running it
-  call run_script "${script}" status
-
-  # Then - only the first got it
-  expect_equal "output" "first got it
-pam-duo-macos-updater: another pam-duo-macos-updater is already running
-second ended with 1" "${CALL_OUTPUT}"
-
-  # When/Then - with the first gone, another run gets it
-  call run_script "${script}" check
-  expect_equal "later" "second got it" "${CALL_OUTPUT}"
-
-  return 0
-}
-
-# Tests a lock that can't be made.
-test_lock_file() {
-  local copy="${SANDBOX}/copy"
-  local state_dir="${SANDBOX}/home/.local/state/pam-duo-macos-updater"
-
-  describe "take_lock, with nowhere to put it"
-  test_case "says when it can't make the lock's file"
-
-  # Given - a state folder nothing can be added to
-  make_stub_copy "${copy}" 'run_daily_check() { take_lock }'
-  mkdir -p "${state_dir}" "${SANDBOX}/home/Library/Logs/pam-duo-macos-updater"
-  chmod 555 "${state_dir}"
-
-  # When/Then - it fails, naming the file
-  call run_script "${copy}/bin/pam-duo-macos-updater" check
-  chmod 755 "${state_dir}"
-  expect_equal "status" "1" "${CALL_STATUS}"
-  expect_contains "message" "couldn't create the lock file ${state_dir}/lock" \
-    "${CALL_OUTPUT}"
-
-  return 0
-}
-
 run_module_tests "entry point shell" \
   test_cleanup \
   test_cleanup_limits \
-  test_functions \
-  test_lock \
-  test_lock_file
+  test_functions
 exit "$?"

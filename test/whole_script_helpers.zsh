@@ -129,7 +129,7 @@ prepare_script() {
   cp -- "${copy}/libexec/pam-duo-macos-updater-root" "${HELPER_PATH}"
   chmod 755 "${SANDBOX}/libexec" "${HELPER_PATH}"
 
-  print -rl -- "OpenSSL 3.5.9 29 Sep 2026" "3.5.9" "2.3.0" \
+  print -rl -- "OpenSSL 3.5.9 29 Sep 2026" "3.5.9" "pam_duo/2.3.0" \
     > "${PAM_MODULE_PATH}"
   print -r -- "not a tarball" > "${SANDBOX}/tarball"
   tarball_sum="$(shasum -a 256 "${SANDBOX}/tarball")"
@@ -169,8 +169,14 @@ replace_script_lines() {
     "typeset -gr HELPER_PATH=${(qq)HELPER_PATH}" \
     "typeset -gr PAM_MODULE_PATH=\"${real_module}\"" \
     "typeset -gr PAM_MODULE_PATH=${(qq)PAM_MODULE_PATH}" \
+    'typeset -gr SUDO_CONFIG_FILE="/etc/pam.d/sudo"' \
+    "typeset -gr SUDO_CONFIG_FILE=${(qq)SUDO_CONFIG_FILE}" \
+    'typeset -gr SUDO_LOCAL_CONFIG_FILE="/etc/pam.d/sudo_local"' \
+    "typeset -gr SUDO_LOCAL_CONFIG_FILE=${(qq)SUDO_LOCAL_CONFIG_FILE}" \
     'typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"' \
-    "typeset -gr SWAPPED_FLAG=${(qq)SWAPPED_FLAG}"
+    "typeset -gr SWAPPED_FLAG=${(qq)SWAPPED_FLAG}" \
+    'typeset -gr TOUCH_ID_MODULE_PATH="/usr/lib/pam/pam_tid.so.2"' \
+    "typeset -gr TOUCH_ID_MODULE_PATH=${(qq)TOUCH_ID_MODULE_PATH}"
 
   return 0
 }

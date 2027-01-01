@@ -117,6 +117,62 @@ find: sudo -k
 with: true
 tests: install
 
+name: script proves sudo with no password or Touch ID
+file: lib/install.zsh
+in: prove_module
+find: sudo -A
+with: sudo
+tests: install
+
+name: script looks for Touch ID before the swap
+file: lib/install.zsh
+in: install_module
+find: ! is_touch_id_kept_out
+with: false
+tests: install
+
+name: script looks for Touch ID before it builds
+file: lib/update.zsh
+in: is_install_possible
+find: is_touch_id_kept_out
+with: true
+tests: update
+
+name: script refuses an install Touch ID could pass
+file: lib/touch_id.zsh
+in: is_touch_id_kept_out
+find: ${#listed_in} == 0
+with: ${#listed_in} >= 0
+tests: touch-id
+
+name: script reads both of sudo's configs
+file: lib/touch_id.zsh
+in: is_touch_id_kept_out
+find: "${SUDO_CONFIG_FILE}" "${SUDO_LOCAL_CONFIG_FILE}"
+with: "${SUDO_CONFIG_FILE}"
+tests: touch-id
+
+name: script finds Touch ID in a config
+file: lib/touch_id.zsh
+in: is_touch_id_listed
+find: *pam_tid*
+with: *pam_none*
+tests: touch-id
+
+name: script follows a config's includes
+file: lib/touch_id.zsh
+in: list_included_configs
+find: (include|substack)
+with: (none)
+tests: touch-id
+
+name: script refuses a config it can't read
+file: lib/touch_id.zsh
+in: is_pam_config_readable
+find: -f ${1} && -r ${1}
+with: -n ${1}
+tests: touch-id
+
 name: script checks a download's checksum
 file: lib/downloads.zsh
 in: download_verified

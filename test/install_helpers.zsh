@@ -4,6 +4,13 @@
 # - Set HELPER_STATUS and SWAP_MARKER first, and source this after
 #   test/module_helpers.zsh and the module itself.
 
+# Stands in for `lib/touch_id.zsh`.
+is_touch_id_kept_out() {
+  succeeds touch-id
+
+  return "$?"
+}
+
 # Plays the helper: installs the module, marks the swap, and ends.
 #
 # - It takes the module and the run's ID.

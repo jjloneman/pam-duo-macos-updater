@@ -50,7 +50,7 @@ description:
   are compiled from source with root-owned paths built in, because Homebrew's
   copies depend on files the user can write.
 - [Why the daily check waits for an update](check-during-build.md) - The daily
-  check will wait up to an hour for a running update to end, so it never alerts
+  check waits up to an hour for a running update to end, so it never alerts
   about a state that's about to change.
 - [Why the helper is root-owned](root-owned-helper.md) - The script's root work
   is in one self-contained, root-owned helper that sources nothing, so a changed

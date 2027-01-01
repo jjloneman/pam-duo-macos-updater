@@ -120,6 +120,19 @@ load_duo_releases() {
   return 0
 }
 
+# Sets the installed versions, from the module itself.
+load_installed_versions() {
+  # What's in the module is what's actually running, whatever was last built.
+  if ! read_module_versions "${PAM_MODULE_PATH}"; then
+    return 1
+  fi
+
+  typeset -g installed_openssl="${module_openssl}"
+  typeset -g installed_duo="${module_duo}"
+
+  return 0
+}
+
 # Sets what's available in OpenSSL's long-term-support series, given the cutoff.
 load_openssl_releases() {
   if ((${#} != 1)); then
@@ -158,13 +171,9 @@ load_release_state() {
     return 1
   fi
 
-  # What's in the module is what's actually running, whatever was last built.
-  if ! read_module_versions "${PAM_MODULE_PATH}"; then
+  if ! load_installed_versions; then
     return 1
   fi
-
-  typeset -g installed_openssl="${module_openssl}"
-  typeset -g installed_duo="${module_duo}"
 
   if ! load_openssl_releases "${1}"; then
     return 1
@@ -222,7 +231,7 @@ release_fields() {
   local releases
   local url="${1}" prefix="${2}" pattern="${3}" cutoff="${4}" installed="${5}"
 
-  if ! releases="$(fetch_url "${url}?per_page=${RELEASES_PER_PAGE}")"; then
+  if ! releases="$(fetch_releases "${url}" "${prefix}${installed}")"; then
     return 1
   fi
 

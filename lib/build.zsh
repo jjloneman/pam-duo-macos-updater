@@ -170,10 +170,35 @@ has_build_tools() {
   return 0
 }
 
-# Creates the build's folder beside this script's state, where preflight checked
-# the free space, and sets build_dir to it.
+# Succeeds if there's enough space to build in, and says so if there isn't.
+has_free_space() {
+  local free_gb
+
+  # df -g reports whole gigabytes; field 4 of its last line is what's free.
+  free_gb="$(df -g "${STATE_DIR}" | awk 'END { print $4 }')"
+
+  if ((free_gb < MIN_FREE_GB)); then
+    fail "only ${free_gb} GB is free, and a build needs ${MIN_FREE_GB} GB"
+
+    return 1
+  fi
+
+  return 0
+}
+
+# Creates the build's folder beside this script's state, and sets build_dir to
+# it.
+#
+# - It makes room first, and only then checks the free space, or what earlier
+#   builds left could fill the disk and stop the build that would remove it.
 make_build_dir() {
   local new_build_dir
+
+  remove_stale_builds
+
+  if ! has_free_space; then
+    return 1
+  fi
 
   new_build_dir="$(mktemp -d "${STATE_DIR}/build.XXXXXX")"
   typeset -g build_dir="${new_build_dir}"
@@ -197,8 +222,6 @@ name_build_log() {
 
 # Checks what a build needs, so it fails now rather than minutes in.
 preflight() {
-  local free_gb
-
   # OpenSSL is configured for this exact architecture.
   if [[ $(uname -m) != arm64 ]]; then
     fail "the build only targets arm64, not $(uname -m)"
@@ -213,20 +236,9 @@ preflight() {
     return 1
   fi
 
-  if ! has_build_tools; then
-    return 1
-  fi
+  has_build_tools
 
-  # df -g reports whole gigabytes; field 4 of its last line is what's free.
-  free_gb="$(df -g "${STATE_DIR}" | awk 'END { print $4 }')"
-
-  if ((free_gb < MIN_FREE_GB)); then
-    fail "only ${free_gb} GB is free, and a build needs ${MIN_FREE_GB} GB"
-
-    return 1
-  fi
-
-  return 0
+  return "$?"
 }
 
 # Deletes all but the most recent build logs.
@@ -236,6 +248,28 @@ prune_build_logs() {
   # `om` sorts by when each was last changed, newest first.
   build_logs=("${LOG_DIR}"/build-*.log(Nom))
   rm -f -- "${(@)build_logs[KEPT_BUILD_LOGS+1,-1]}"
+
+  return 0
+}
+
+# Removes the folders of builds that were stopped before they could clean up,
+# such as by Ctrl+C.
+#
+# - Only a run that holds the lock may call it, as a folder could otherwise be
+#   another run's build.
+#
+# - One that can't be removed is only a warning, as all it does is waste space.
+#   A stopped build's compiler may still be writing to it.
+remove_stale_builds() {
+  local stale_build
+
+  # `/` matches only folders, so never a link to one.
+  for stale_build in "${STATE_DIR}"/build.*(N/); do
+    if ! rm -rf -- "${stale_build}"; then
+      print -r -u2 -- "pam-duo-macos-updater: couldn't remove ${stale_build}," \
+        "left by an earlier build"
+    fi
+  done
 
   return 0
 }

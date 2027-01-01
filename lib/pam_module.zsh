@@ -3,17 +3,21 @@
 # The versions a module has built in, set by read_module_versions.
 typeset -g module_duo="" module_openssl=""
 
-# Prints each bare version in a module's text that isn't OpenSSL's.
+# Prints the version in each name the module gives Duo's service, which looks
+# like "pam_duo/2.3.0".
 #
-# - Duo's version only appears bare, so this is how it's found.
+# - A bare version could be any library's, so those don't count.
+#
+# - A version with anything after it, such as "-rc1", isn't a release's, and
+#   couldn't be compared with one.
 list_duo_versions() {
-  if ((${#} != 2)); then
-    fail "list_duo_versions needs a module's text and OpenSSL's version"
+  if ((${#} != 1)); then
+    fail "list_duo_versions needs a module's text"
 
     return 1
   fi
 
-  print -r -- "${1}" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "${2}"
+  print -r -- "${1}" | sed -nE 's/^pam_duo\/([0-9]+\.[0-9]+\.[0-9]+)$/\1/p'
 
   return 0
 }
@@ -66,7 +70,7 @@ read_module_versions() {
 
   typeset -g module_openssl="${versions[1]}"
 
-  versions=(${(u)${(f)"$(list_duo_versions "${text}" "${module_openssl}")"}})
+  versions=(${(u)${(f)"$(list_duo_versions "${text}")"}})
 
   if ((${#versions} != 1)); then
     fail "expected one duo_unix version in ${module}, found:" \

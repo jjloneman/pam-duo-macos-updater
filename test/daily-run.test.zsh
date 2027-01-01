@@ -48,6 +48,19 @@ date() {
   return 0
 }
 
+# Stands in for the script's own lock, printing how long it would wait.
+take_lock() {
+  print -r -- "take_lock ${1:-with no limit}"
+
+  if ! succeeds take_lock; then
+    fail "another run has the lock"
+
+    return 1
+  fi
+
+  return 0
+}
+
 # Tests a check that fails.
 test_failure() {
   describe "run_daily_check, when the check fails"
@@ -63,9 +76,34 @@ test_failure() {
   # Then - it alerts sooner than for a problem, and keeps the old time
   expect_equal "status" "1" "${CALL_STATUS}"
   expect_equal "output" "today check starting
+take_lock 13
 checking
 pam-duo-macos-updater: no module
 alert check-failed, every 50: Daily check failed: no module" "${CALL_OUTPUT}"
+  expect_equal "marker" "5" "$(< "${STATE_DIR}/last-check-success")"
+
+  return 0
+}
+
+# Tests a check whose turn never comes.
+test_held_lock() {
+  describe "run_daily_check, when another run keeps the lock"
+  test_case "alerts without checking anything, and records no success"
+
+  # Given - a lock that's never free, and the time of an earlier success
+  typeset -ga FAILING=(take_lock)
+  print -r -- "5" > "${STATE_DIR}/last-check-success"
+
+  # When - running it
+  call run_daily_check
+
+  # Then - it reads nothing, and says why it gave up
+  expect_equal "status" "1" "${CALL_STATUS}"
+  expect_equal "output" "today check starting
+take_lock 13
+pam-duo-macos-updater: another run has the lock
+alert check-failed, every 50: Daily check failed: another run has the lock" \
+    "${CALL_OUTPUT}"
   expect_equal "marker" "5" "$(< "${STATE_DIR}/last-check-success")"
 
   return 0
@@ -85,6 +123,7 @@ test_success() {
   # Then - it logs both ends, and only the success is left
   expect_equal "status" "0" "${CALL_STATUS}"
   expect_equal "output" "today check starting
+take_lock 13
 checking
 today check finished" "${CALL_OUTPUT}"
   expect_equal "marker" "${FAKE_NOW}" "$(< "${STATE_DIR}/last-check-success")"
@@ -96,5 +135,6 @@ today check finished" "${CALL_OUTPUT}"
 
 run_module_tests "daily run" \
   test_failure \
+  test_held_lock \
   test_success
 exit "$?"

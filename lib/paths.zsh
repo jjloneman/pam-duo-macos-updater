@@ -21,6 +21,10 @@ typeset -gri ALERT_TIMEOUT_SECONDS=30
 # The hour the daily check runs, after the 09:00 Homebrew job.
 typeset -gri CHECK_HOUR=10
 
+# Let the daily check wait this long for an update to end, as one normally takes
+# about 5 minutes. docs/decisions/check-during-build.md has both limits.
+typeset -gri CHECK_LOCK_WAIT_SECONDS=3600
+
 # The only PATH a build sees, so nothing in Homebrew can affect it.
 typeset -gr CLEAN_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -71,6 +75,10 @@ typeset -gr LOG_DIR="${HOME}/Library/Logs/pam-duo-macos-updater"
 
 # Give up on a web page or release list after this long, as they're small.
 typeset -gri LOOKUP_TIMEOUT_SECONDS=60
+
+# Read no more pages of releases than this. OpenSSL's filled 4 in January 2027,
+# so reaching it means something is wrong.
+typeset -gri MAX_RELEASE_PAGES=20
 
 # A build needs well under this much space, but a full disk fails confusingly.
 typeset -gri MIN_FREE_GB=2
@@ -140,7 +148,7 @@ fi
 
 typeset -gr REALERT_SECONDS
 
-# The most releases GitHub lists on one page, which covers years of them.
+# The most releases GitHub lists on one page.
 typeset -gri RELEASES_PER_PAGE=100
 
 # Show this much of a build's log when a step fails, to fit a compiler error.
@@ -162,13 +170,19 @@ typeset -gr STALE_CHECK_SECONDS
 # Where the script keeps what it remembers, and builds.
 typeset -gr STATE_DIR="${HOME}/.local/state/pam-duo-macos-updater"
 
-# The lock that keeps two builds from running at once.
+# The lock that keeps an update and the daily check from running at once.
 #
 # - Nothing may delete it, or open it again while it's held, as either one lets
 #   a second run take the lock.
 #
 # Order: it's built from STATE_DIR.
 typeset -gr BUILD_LOCK_FILE="${STATE_DIR}/lock"
+
+# What sudo asks for on every Mac, which updating macOS replaces.
+typeset -gr SUDO_CONFIG_FILE="/etc/pam.d/sudo"
+
+# What sudo also asks for on this Mac, which updating macOS keeps.
+typeset -gr SUDO_LOCAL_CONFIG_FILE="/etc/pam.d/sudo_local"
 
 # Wait this long for the helper to swap the module before checking on it.
 typeset -gri SWAP_WAIT_SECONDS=30
@@ -179,6 +193,12 @@ typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"
 # The ntfy topic, one line. Required: without it, alerts would silently go
 # nowhere.
 typeset -gr TOPIC_FILE="${HOME}/.config/pam-duo-macos-updater/ntfy-topic"
+
+# Apple's Touch ID module, as it's named on disk.
+typeset -gr TOUCH_ID_MODULE_PATH="/usr/lib/pam/pam_tid.so.2"
+
+# Let an update wait this long for a check, or another update, to end.
+typeset -gri UPDATE_LOCK_WAIT_SECONDS=300
 
 # Text in a module that shows a path this user could write, as a grep -E
 # pattern.

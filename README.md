@@ -69,11 +69,13 @@ setup it comes from.
   could feed in a malicious build, and an approval would then install it. Only
   approve installs you started. [SECURITY.md](SECURITY.md#-known-limits) has
   this and the other known limits.
-- **Touch ID may defeat the proof.** With a fingerprint enrolled and
-  `pam_tid.so` listed before Duo, the second approval could pass without using
-  the new module. This is reasoned from PAM's order, not tested, and it's the
-  first planned fix in
-  [issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5).
+- **Before macOS 26, an install won't start while Touch ID is set up for
+  `sudo`.** A fingerprint could pass the second approval without using the new
+  module. Comment out `pam_tid` in each file it names, usually
+  `/etc/pam.d/sudo_local`, until the install is done. From macOS 26, Apple's
+  module stays out of that approval by itself, so nothing needs changing. Other
+  modules that need no typing, such as a security key's, aren't checked for. See
+  [why the install takes two approvals](docs/decisions/two-approvals.md#touch-id).
 - **Rollback isn't absolute.** A forced kill during the proof can skip the
   restore. The plan is to raise an alert from a leftover marker, not to promise
   recovery. Keep a root shell open while you're setting this up.

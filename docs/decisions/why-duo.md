@@ -16,8 +16,10 @@ tags:
   - sudo
   - touch-id
 status: stable
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-11T06:13:17Z" }
-verified: { by: "human:jjloneman", at: "2026-11-11T06:20:35Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-11-11T06:20:35Z" }
+  - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
 sources:
   - id: duo-free
     resource: https://duo.com/pricing/duo-free
@@ -45,7 +47,9 @@ on a personal Mac.
 - **Keep Touch ID first where it's set up.** On the Mac tested,
   `/etc/pam.d/sudo_local` lists `pam_tid.so` and then `pam_duo.so`, both
   `sufficient` (Tested 2026-11-11). Touch ID covers `sudo` at the keyboard, and
-  Duo covers it everywhere else.
+  Duo covers it everywhere else. Before macOS 26, an install needs the Touch ID
+  line commented out until it's done, as
+  [Why the install takes two approvals](two-approvals.md#touch-id) explains.
 - **Don't support other PAM modules.** This tool only builds and patches
   `pam_duo`.
 

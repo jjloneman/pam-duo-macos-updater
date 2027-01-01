@@ -60,9 +60,23 @@ is_terminal_attached() {
   return "$?"
 }
 
+# Stands in for `lib/touch_id.zsh`.
+is_touch_id_kept_out() {
+  print_step is_touch_id_kept_out
+
+  return "$?"
+}
+
 # Stands in for `lib/releases.zsh`.
 is_update_ready() {
   succeeds is_update_ready
+
+  return "$?"
+}
+
+# Stands in for `lib/releases.zsh`.
+load_installed_versions() {
+  print_step load_installed_versions
 
   return "$?"
 }
@@ -111,9 +125,18 @@ report_held_releases() {
   return 0
 }
 
-# Stands in for the script's own lock.
+# Stands in for the script's own lock, printing how long it would wait.
+#
+# - A test can set OTHER_RUN to `installs`, for another run that installs the
+#   release while this one waits.
 take_lock() {
-  print_step take_lock
+  print -r -- "take_lock ${1:-with no limit}"
+
+  if [[ ${OTHER_RUN:-} == installs ]]; then
+    typeset -ga FAILING=("${FAILING[@]}" is_update_ready)
+  fi
+
+  succeeds take_lock
 
   return "$?"
 }
