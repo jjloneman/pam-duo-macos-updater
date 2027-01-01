@@ -11,8 +11,8 @@ tags:
   - proof
   - sudo
   - verified-push
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-25T06:27:53Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
 verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
 sources:
   - id: duo-unix-docs
@@ -110,8 +110,8 @@ These come from Duo's docs and source (Sourced 2026-12-25, not run):
 - **The proof can pass with no push, whatever `autopush` says.** `pam_duo`
   succeeds without one when Duo's server answers "allow" outright, as for an
   account on bypass, or when the config's `groups` setting leaves the user out
-  (Sourced 2026-12-25) [duo-unix-source]. Touch ID is a third way, covered in
-  [Why the install takes two approvals](two-approvals.md).
+  (Sourced 2026-12-25) [duo-unix-source]. Another PAM module could pass it too,
+  which [Why the install takes two approvals](two-approvals.md#touch-id) covers.
 - **Whether macOS's own build of `sudo` differs from the 1.9.17p2 source**
   wasn't checked.
 - **What happens when Duo's own policy requires a verified push** wasn't

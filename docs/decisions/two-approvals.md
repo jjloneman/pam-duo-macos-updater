@@ -13,12 +13,18 @@ tags:
   - sudo
   - touch-id
   - unattended
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:15Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:44:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
 sources:
+  - id: apple-pam-modules
+    resource: https://github.com/apple-oss-distributions/pam_modules/tree/pam_modules-217.0.1
+    title: Apple's pam_modules 217.0.1 source
+  - id: apple-sudo
+    resource: https://github.com/apple-oss-distributions/sudo/tree/sudo-114.0.2
+    title: Apple's sudo 114.0.2 source
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
     title: Duo Unix - two-factor authentication with PAM
@@ -31,7 +37,11 @@ can't, nobody should be left without `sudo`.
 
 ## Decision
 
-This is the plan for the code arriving in issues 2 and 3.
+The code works this way.
+[Issue 2](https://github.com/jjloneman/pam-duo-macos-updater/issues/2) brought
+it in, and
+[issue 3](https://github.com/jjloneman/pam-duo-macos-updater/issues/3) split it
+into modules.
 
 1. **Build and verify** as the normal user, with no approval.
 2. **First approval:** starts the root-owned helper, which refuses an unsafe
@@ -60,6 +70,8 @@ Helper exit codes:
 
 - **It never runs unattended:** an install needs a terminal and a person each
   time.
+- **It doesn't start if Touch ID could give the second approval,** as
+  [below](#touch-id).
 - **Password fallback stays:** the PAM line is `sufficient`, and `failmode` must
   be `secure`.
 
@@ -92,6 +104,37 @@ Evidence, from the earlier script, on one Mac with duo_unix 2.3.0 and OpenSSL
   - The old module was back about 3 minutes after the swap, by checksum, and no
     markers remained.
 
+### Touch ID
+
+`sudo` takes the first `sufficient` module that succeeds. With Duo's module
+broken, a fingerprint would pass the proof, whichever of the two is listed first
+(Inferred 2027-01-01, from PAM's order).
+
+- **From macOS 26, Apple's module stays out by itself.** `pam_tid` declines
+  without asking when `sudo` runs with `-A`, as the proof does
+  [apple-pam-modules] [apple-sudo]. Neither half is in the sources for macOS
+  15.6 (Sourced 2027-01-01).
+- **An install refuses to start where it wouldn't.** That's when `pam_tid` is in
+  use in `/etc/pam.d/sudo`, `/etc/pam.d/sudo_local` or a config they include,
+  and its file doesn't hold the name of that setting, `askpass-enabled`. Of
+  those, one it can't read refuses too. It looks before building, and again
+  before the first approval, as a build takes long enough for the config to
+  change. macOS 27.3.1's module holds the name (Tested 2027-01-01).
+  - **Two rare kinds of include are missed:** one whose line is split or quoted,
+    and one PAM finds outside `/etc/pam.d` (Tested 2027-01-01, with stand-in
+    files).
+    [Issue 116](https://github.com/jjloneman/pam-duo-macos-updater/issues/116)
+    covers them.
+- **Rejected: refuse whenever Touch ID is listed.** It would be simpler, but it
+  would stop installs where Apple's module already stays out, and
+  [Touch ID stays first](why-duo.md#decision) on the Mac tested.
+- **Rejected: check the macOS version.** It says less than looking for the
+  behavior itself.
+- **Rejected: count the enrolled fingerprints.** The count can change before the
+  proof runs.
+- **Rejected: check in the helper.** The script can refuse before it builds
+  anything, and the helper has no room left under its line limit.
+
 ## Consequences
 
 - **Two pushes per install,** roughly 10 installs a year based on past OpenSSL
@@ -109,15 +152,22 @@ Evidence, from the earlier script, on one Mac with duo_unix 2.3.0 and OpenSSL
     fixes it.
 - **A forced kill can skip the restore.** A leftover marker then raises an
   alert.
-- **Touch ID is a known gap.** With `pam_tid.so` before Duo and a fingerprint
-  enrolled, the proof could pass without using the new module. Issue 5 fixes it
-  first.
+- **Before macOS 26, Touch ID for `sudo` has to be commented out for an
+  install,** and can go back once it's done.
+- **Other modules that need no typing are a known gap,** such as `pam_u2f` or
+  `pam_watchid`. They could pass the proof in the same way, and nothing looks
+  for them.
+  [Issue 116](https://github.com/jjloneman/pam-duo-macos-updater/issues/116)
+  covers them.
 
 ## Not verified
 
 - A closed terminal during the proof hasn't had a real run. It's on the
   real-test list in issue 7.
-- The Touch ID gap comes from PAM's order, and hasn't been tested, because the
-  Mac tested had no fingerprints enrolled as of 2026-11-06.
+- No fingerprint has been offered to a proof, on any macOS. That `sudo -A` is
+  what turns on `askpass-enabled` is read from Apple's sources, and only
+  `pam_tid`'s half was checked on the Mac tested, as its `sudo` can't be read
+  without root. It's left to issue 7's real tests.
 - Whether a job with no terminal can trigger a push is unproven.
-- Nothing above has run from this repo's code as of 2026-11-06.
+- No real install has run from this repo's code as of 2027-01-01. Its tests use
+  stand-ins for `sudo` and Duo.

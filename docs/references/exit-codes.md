@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
@@ -57,11 +57,11 @@ them with `EXIT_*` constants.
 
 `bin/pam-duo-macos-updater` runs as the user.
 
-| Status | Meaning                                                                                                |
-| -----: | :----------------------------------------------------------------------------------------------------- |
-|    `0` | The command did what it was asked, or there was nothing to do, such as `auto` on a Mac with no module. |
-|    `1` | Something failed, and the script printed why. The daily `check` also sends an alert where it can.      |
-|    `2` | Usage: an unknown subcommand or option. Nothing ran.                                                   |
+| Status | Meaning                                                                                                                                   |
+| -----: | :---------------------------------------------------------------------------------------------------------------------------------------- |
+|    `0` | The command did what it was asked, or there was nothing to do, such as `auto` on a Mac with no module. `--help` and `-h` print the usage. |
+|    `1` | Something failed, and the script printed why. The daily `check` also sends an alert where it can.                                         |
+|    `2` | Usage: no subcommand or an unknown one, an option it doesn't take, or an option before it. Nothing ran.                                   |
 
 - **A helper failure becomes `1`:** the script maps the helper's status to a
   message, shows the last lines of the helper's log, and exits `1`.

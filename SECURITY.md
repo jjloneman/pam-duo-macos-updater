@@ -70,15 +70,19 @@ the imported code, as of 2026-11-06.
   - The verify step and the root-owned helper limit this but can't remove it.
   - Only approve installs you started. Building under a separate unprivileged
     user would close it, and that's out of scope for the current plan.
-- **Touch ID could satisfy the second approval.**
+- **Some other PAM modules could satisfy the second approval,** as of
+  2027-01-01.
   - The second approval proves the new module works by running `sudo` with
-    password fallback off.
-  - If `pam_tid.so` comes before Duo in `/etc/pam.d/sudo_local` and a
-    fingerprint is enrolled, it could pass without using the new module, so a
-    broken module could be marked proven.
-  - This comes from PAM's order and hasn't been tested, because the one Mac
-    tested had no fingerprints enrolled. It's the first fix planned in
-    [issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5).
+    password fallback off. Another module that succeeds without typing could
+    pass it, so a broken Duo module could be marked proven.
+  - Touch ID is covered: an install refuses to start if `pam_tid` is set up for
+    `sudo` and Apple's module wouldn't stay out of that approval. See
+    [how it's told apart](docs/decisions/two-approvals.md#touch-id).
+  - Others aren't checked for, such as `pam_u2f` for security keys or
+    `pam_watchid` for an Apple Watch. This comes from PAM's order, and none was
+    tried.
+    [Issue 116](https://github.com/jjloneman/pam-duo-macos-updater/issues/116)
+    covers them.
 - **Modules are user-writable, and only the helper is root-owned.**
   - The main script and its `lib/*.zsh` modules can be edited by the user, or by
     anything running as that user.

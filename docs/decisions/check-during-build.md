@@ -2,8 +2,8 @@
 type: Decision
 title: "Why the daily check waits for an update"
 description:
-  "The daily check will wait up to an hour for a running update to end, so it
-  never alerts about a state that's about to change."
+  "The daily check waits up to an hour for a running update to end, so it never
+  alerts about a state that's about to change."
 tags:
   - alerts
   - concurrency
@@ -12,8 +12,8 @@ tags:
   - flock
   - lock
   - race-condition
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:17Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
 verified: { by: "human:jjloneman", at: "2026-12-27T18:23:55Z" }
 sources:
   - id: sudoers-manual
@@ -26,20 +26,18 @@ sources:
 
 # Why the daily check waits for an update
 
-The daily check runs at 10:00 and takes no lock, so it can run in the middle of
-an update. It then sends alerts that aren't true.
+The daily check runs at 10:00, which can be in the middle of an update. Before
+it waited for the update to end, it then sent alerts that weren't true.
 
 ## Decision
 
-The owner chose this on 2026-12-27. It isn't built yet:
-[issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5) adds it.
+The owner chose this on 2026-12-27, and
+[issue 5](https://github.com/jjloneman/pam-duo-macos-updater/issues/5) built it.
 
-- **The check will wait its turn.** It takes the lock that `auto`, `build` and
-  `rebuild` already take for an update, waits up to 1 hour for it, then runs as
-  usual.
-- **An update will wait for a check too,** for up to 5 minutes, where today a
-  held lock refuses it at once. After that it's refused as it is today, with
-  nothing changed.
+- **The check waits its turn.** It takes the lock that `auto`, `build` and
+  `rebuild` take for an update, waits up to 1 hour for it, then runs as usual.
+- **An update waits for a check too,** for up to 5 minutes. After that it's
+  refused, with nothing changed.
 
 Options that lost (Inferred 2026-12-27, except where the table below tests it):
 
@@ -58,9 +56,9 @@ Options that lost (Inferred 2026-12-27, except where the table below tests it):
 
 Each case ran on 2026-12-27 in a sandbox, using the script's own check and alert
 code, with stand-ins for the release lookup, the alert's send and the update.
-"Holding back" is the third rejected option.
+"Holding back" is the third rejected option, and "No lock" is how it was before.
 
-| Case                                    | Today         | Holding back      | Waiting            |
+| Case                                    | No lock       | Holding back      | Waiting            |
 | :-------------------------------------- | :------------ | :---------------- | :----------------- |
 | Two checks overlap                      | 2 same alerts | Not tested        | 1 alert            |
 | An update ends while the check sends    | False alert   | No alert          | No alert           |
@@ -75,15 +73,15 @@ code, with stand-ins for the release lookup, the alert's send and the update.
 - **A crash can't leave the lock behind.** With its holder killed, the lock was
   free at once, though a child process was still running (Tested 2026-12-27).
 
-## What issue 5 must build
+## How it works
 
 - **The check takes the lock before it reads anything,** the marker of an
   unfinished install included, and holds it until it ends.
-- **After an hour it fails with an alert** saying another run still holds the
-  lock. A healthy update should hold it for about 5 minutes: a 56-second build
-  ([Why zsh](why-zsh.md)), two pushes, and a proof of up to 3 minutes (Inferred
-  2026-12-27).
-- **A wait for the network comes before the lock,** so it doesn't hold up an
+- **After an hour it fails with an alert** saying that another run still holds
+  the lock. A healthy update should hold it for about 5 minutes: a 56-second
+  build ([Why zsh](why-zsh.md)), two pushes, and a proof of up to 3 minutes
+  (Inferred 2026-12-27).
+- **A wait for the network will come before the lock,** so it doesn't hold up an
   update.
   [Issue 34](https://github.com/jjloneman/pam-duo-macos-updater/issues/34) adds
   that wait.
@@ -91,6 +89,9 @@ code, with stand-ins for the release lookup, the alert's send and the update.
   again** and chooses what to build again. It may have waited for another
   update, so it stops if there's nothing left to do, unless `--reinstall` was
   given.
+  - It doesn't look up the releases again, as it has waited only minutes.
+  - If the other update's install never finished, it fails and says to test
+    `sudo`, rather than say all is well.
 - **Whatever waits says so,** in the log or the terminal.
 - **Both limits are named constants** that a test can shorten.
 - **The script never opens the lock file again while holding it,** to read or to
@@ -127,7 +128,8 @@ code, with stand-ins for the release lookup, the alert's send and the update.
   (Inferred 2026-12-27).
 - **Another account's update.** The lock is in the user's home folder, while the
   module is shared by the whole Mac (Inferred 2026-12-27).
-- **A real update or launchd job.** Neither was part of the tests.
+- **A real update or launchd job.** Neither was part of the tests, the ones in
+  `test/` included (2027-01-01).
 
 ## Links
 

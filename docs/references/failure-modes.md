@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - signals
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:26:09Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:44:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
@@ -77,24 +77,25 @@ code for the rest.
 
 ## The daily check
 
-`bin/pam-duo-macos-updater check` takes no lock, so it can overlap an update or
-another check. These rows cover only that, and were Tested on 2026-12-27, with
-stand-ins for the release lookup, the alert's send and the update. Issue 5 will
-make the check wait; see
-[Why the daily check waits for an update](../decisions/check-during-build.md).
+`bin/pam-duo-macos-updater check` takes the lock before it reads anything, so it
+never overlaps an update or another check. See
+[Why the daily check waits for an update](../decisions/check-during-build.md)
+for what happened before it did. Both were Tested on 2027-01-01, in two halves:
+a shorter wait for a real lock in `test/lock.test.zsh`, and the alert, with a
+stand-in for the lock, in `test/daily-run.test.zsh`.
 
-| Step                      | Failure                                                    | What happens                                                                                                                         | Exit |
-| :------------------------ | :--------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | ---: |
-| Alerting                  | Another check is running                                   | Both send the same alert                                                                                                             |  `0` |
-| Install-interrupted alert | An install is waiting for its proof                        | Alerts that an install didn't finish, though it may be healthy, and `status` shows that alert as standing until the next daily check |  `0` |
-| Update-ready alert        | An update ends after the check read the installed versions | Alerts that the update just installed is ready, and `status` shows that alert as standing until the next daily check                 |  `0` |
+| Step | Failure                                  | What happens                                                   | Exit |
+| :--- | :--------------------------------------- | :------------------------------------------------------------- | ---: |
+| Lock | Another run still holds it after an hour | Alerts that the daily check failed, and why, and reads nothing |  `1` |
+| Lock | It can't be created or taken             | The same                                                       |  `1` |
 
 ## The modules in `lib/`
 
 `bin/pam-duo-macos-updater` loads these, and they run as the user. Each row was
 Tested on 2026-12-28, by the module's own test or by a probe, unless it says
-otherwise. The last column is what the function returns, and the script exits
-`1` after anything but a `0`.
+otherwise. Those on waiting, options, release pages, Touch ID, free space and
+folders left behind were Tested on 2027-01-01. The last column is what the
+function returns, and the script exits `1` after anything but a `0`.
 
 A function called with the wrong number of arguments prints what it needs and
 returns `1`, or `2` from `to_seconds`.
@@ -108,14 +109,16 @@ returns `1`, or `2` from `to_seconds`.
 
 ### The script itself
 
-| Step                  | Failure                                                         | What happens                                                                                                                  | Exit |
-| :-------------------- | :-------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- | ---: |
-| State and log folders | Can't be created                                                | Prints `mkdir`'s own error, then both paths, and runs nothing                                                                 |  `1` |
-| Options               | Unknown subcommand or option                                    | Prints the usage or the option, and runs nothing, though the folders above are already made. Issue 38 changes that            |  `2` |
-| Lock                  | Its file can't be created                                       | Prints which file                                                                                                             |  `1` |
-| Lock                  | Another run holds it, or it can't be taken for any other reason | Prints that another run is going, whatever the reason. Issue 38 fixes it. Only the first case is Tested                       |  `1` |
-| Cleaning up           | The script ends, by itself or on a failure                      | Removes the build folder, and only one of its own                                                                             |    — |
-| Cleaning up           | The script is killed by a signal                                | Can leave the build folder behind, and reports nothing about an install under way. Inference, from issue 46, which decides it |    — |
+| Step                  | Failure                                                     | What happens                                                                                                                                                | Exit |
+| :-------------------- | :---------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---: |
+| State and log folders | Can't be created                                            | Prints `mkdir`'s own error, then both paths, and runs nothing                                                                                               |  `1` |
+| Options               | No subcommand, an unknown one, or an option it doesn't take | Prints the usage, after any option it refused and its subcommand, and runs nothing, though the folders above are already made. Issue 38 changes that        |  `2` |
+| Options               | One comes before the subcommand                             | Prints to put the subcommand first, and makes no folders                                                                                                    |  `2` |
+| Lock                  | Its file can't be created                                   | Prints which file                                                                                                                                           |  `1` |
+| Lock                  | Another run holds it                                        | Says it's waiting, for up to an hour in `check` and 5 minutes in the rest, then prints that another run still holds it                                      |  `1` |
+| Lock                  | It can't be taken for any other reason                      | Prints which file, without waiting                                                                                                                          |  `1` |
+| Cleaning up           | The script ends, by itself or on a failure                  | Removes the build folder, and only one of its own                                                                                                           |    — |
+| Cleaning up           | The script is killed by a signal                            | Can leave the build folder behind, which the next build removes, and reports nothing about an install under way. Inference, from issue 46, which decides it |    — |
 
 ### `lib/alerts.zsh`
 
@@ -130,15 +133,17 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/build.zsh`
 
-| Step                  | Failure                                                                     | What happens                                                                    | Returns |
-| :-------------------- | :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------ | ------: |
-| What a build needs    | Not an arm64 Mac, no Command Line Tools, a tool missing, or under 2 GB free | Prints which, before taking the lock or downloading anything                    |     `1` |
-| Free space            | `df` fails or prints nothing                                                | Refuses, but says no number of GB is free. Issue 35 checks it first             |     `1` |
-| Free space            | `df` prints something that isn't a number                                   | Prints zsh's own error, and lets the build start. Issue 35 checks it first      |     `0` |
-| Pruning old logs      | One can't be deleted                                                        | Prints `rm`'s own error, and carries on                                         |     `0` |
-| Build folder          | Can't be created                                                            | Prints where, before looking anything up                                        |     `1` |
-| Any step after that   | Fails                                                                       | Stops there. The log stays, and the script removes the build folder as it exits |     `1` |
-| Collecting the module | Every step passed, but there is no `pam_duo.so`                             | Prints that, and where the log is                                               |     `1` |
+| Step                  | Failure                                                    | What happens                                                                    | Returns |
+| :-------------------- | :--------------------------------------------------------- | :------------------------------------------------------------------------------ | ------: |
+| What a build needs    | Not an arm64 Mac, no Command Line Tools, or a tool missing | Prints which, before taking the lock or downloading anything                    |     `1` |
+| Folders left behind   | One can't be removed                                       | Prints which, and carries on. A link named like one is left alone               |     `0` |
+| Free space            | Under 2 GB, once those folders are gone                    | Prints how much is free, before downloading anything                            |     `1` |
+| Free space            | `df` fails or prints nothing                               | Refuses, but says no number of GB is free. Issue 35 checks it first             |     `1` |
+| Free space            | `df` prints something that isn't a number                  | Prints zsh's own error, and lets the build start. Issue 35 checks it first      |     `0` |
+| Pruning old logs      | One can't be deleted                                       | Prints `rm`'s own error, and carries on                                         |     `0` |
+| Build folder          | Can't be created                                           | Prints where, before looking anything up                                        |     `1` |
+| Any step after that   | Fails                                                      | Stops there. The log stays, and the script removes the build folder as it exits |     `1` |
+| Collecting the module | Every step passed, but there is no `pam_duo.so`            | Prints that, and where the log is                                               |     `1` |
 
 ### `lib/daily_check.zsh`
 
@@ -153,15 +158,17 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/downloads.zsh`
 
-| Step               | Failure                                             | What happens                                                                                                                       | Returns |
-| :----------------- | :-------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | ------: |
-| Tarball            | The download fails                                  | Prints the URL. Whatever arrived stays in the build folder, which the script removes as it exits                                   |     `1` |
-| Tarball            | Its checksum can't be calculated                    | Prints which file                                                                                                                  |     `1` |
-| Tarball            | Its checksum doesn't match                          | Deletes it, and prints both checksums                                                                                              |     `1` |
-| Duo's checksum     | The page can't be read, or doesn't list the version | Prints which                                                                                                                       |     `1` |
-| OpenSSL's checksum | GitHub can't be read, or lists none                 | Prints which                                                                                                                       |     `1` |
-| OpenSSL's checksum | Homebrew has the same version, but not the checksum | Prints that they differ                                                                                                            |     `1` |
-| OpenSSL's checksum | Homebrew is missing, fails, or has another version  | Uses GitHub's alone, and doesn't say so. See [What confirms OpenSSL's download](../decisions/openssl-checksum.md) for what changes |     `0` |
+| Step               | Failure                                                   | What happens                                                                                                                       | Returns |
+| :----------------- | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| Tarball            | The download fails                                        | Prints the URL. Whatever arrived stays in the build folder, which the script removes as it exits                                   |     `1` |
+| Tarball            | Its checksum can't be calculated                          | Prints which file                                                                                                                  |     `1` |
+| Tarball            | Its checksum doesn't match                                | Deletes it, and prints both checksums                                                                                              |     `1` |
+| Duo's checksum     | The page can't be read, or doesn't list the version       | Prints which                                                                                                                       |     `1` |
+| OpenSSL's checksum | GitHub can't be read, or lists none                       | Prints which                                                                                                                       |     `1` |
+| OpenSSL's checksum | Homebrew has the same version, but not the checksum       | Prints that they differ                                                                                                            |     `1` |
+| OpenSSL's checksum | Homebrew is missing, fails, or has another version        | Uses GitHub's alone, and doesn't say so. See [What confirms OpenSSL's download](../decisions/openssl-checksum.md) for what changes |     `0` |
+| Release pages      | One can't be read, or isn't a list                        | Stops there, and prints none of the earlier ones                                                                                   |     `1` |
+| Release pages      | The newest 2,000 releases don't include the installed one | Prints that, rather than call it gone                                                                                              |     `1` |
 
 ### `lib/durations.zsh`
 
@@ -180,14 +187,15 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/install.zsh`
 
-| Step                 | Failure                                                      | What happens                                                                                                                                                                                            | Returns |
-| :------------------- | :----------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
-| Checksum             | The new module can't be read                                 | Stops before asking for an approval                                                                                                                                                                     |     `1` |
-| First approval       | Refused                                                      | Prints that nothing was installed. The helper never starts                                                                                                                                              |     `1` |
-| Waiting for the swap | The helper ends first, or marks another run's swap           | Never asks for the second approval, and reports how the helper ended. It's a failure even if the helper ended with `0`                                                                                  |     `1` |
-| Waiting for the swap | The swap hasn't landed after 30 seconds                      | Looks once more, then waits for the helper to end and fails the same way. If the helper swaps later, no second approval is asked for, so it restores the old module at its own limit. Issue 29 fixes it |     `1` |
-| Second approval      | Refused                                                      | Prints that it waits for the rollback, then reports how the helper ended                                                                                                                                |     `1` |
-| Checking the result  | The module in place can't be read, or isn't the one verified | Prints to test `sudo`, or which file it couldn't read, though the helper reported success                                                                                                               |     `1` |
+| Step                 | Failure                                                                    | What happens                                                                                                                                                                                            | Returns |
+| :------------------- | :------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------: |
+| Touch ID             | It could pass the proof, or there's no telling, as `lib/touch_id.zsh` says | Stops before asking for an approval                                                                                                                                                                     |     `1` |
+| Checksum             | The new module can't be read                                               | Stops before asking for an approval                                                                                                                                                                     |     `1` |
+| First approval       | Refused                                                                    | Prints that nothing was installed. The helper never starts                                                                                                                                              |     `1` |
+| Waiting for the swap | The helper ends first, or marks another run's swap                         | Never asks for the second approval, and reports how the helper ended. It's a failure even if the helper ended with `0`                                                                                  |     `1` |
+| Waiting for the swap | The swap hasn't landed after 30 seconds                                    | Looks once more, then waits for the helper to end and fails the same way. If the helper swaps later, no second approval is asked for, so it restores the old module at its own limit. Issue 29 fixes it |     `1` |
+| Second approval      | Refused                                                                    | Prints that it waits for the rollback, then reports how the helper ended                                                                                                                                |     `1` |
+| Checking the result  | The module in place can't be read, or isn't the one verified               | Prints to test `sudo`, or which file it couldn't read, though the helper reported success                                                                                                               |     `1` |
 
 ### `lib/launchd.zsh`
 
@@ -212,11 +220,11 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/pam_module.zsh`
 
-| Step             | Failure                 | What happens                                                | Returns |
-| :--------------- | :---------------------- | :---------------------------------------------------------- | ------: |
-| Reading a module | `strings` can't read it | Prints which file                                           |     `1` |
-| OpenSSL version  | None, or more than one  | Prints what it found, and leaves both versions as they were |     `1` |
-| Duo version      | None, or more than one  | Prints what it found, with OpenSSL's version already set    |     `1` |
+| Step             | Failure                                          | What happens                                                | Returns |
+| :--------------- | :----------------------------------------------- | :---------------------------------------------------------- | ------: |
+| Reading a module | `strings` can't read it                          | Prints which file                                           |     `1` |
+| OpenSSL version  | None, or more than one                           | Prints what it found, and leaves both versions as they were |     `1` |
+| Duo version      | None named `pam_duo/<version>`, or more than one | Prints what it found, with OpenSSL's version already set    |     `1` |
 
 ### `lib/paths.zsh`
 
@@ -254,16 +262,28 @@ returns `1`, or `2` from `to_seconds`.
 
 It only asks whether input is a terminal, and runs nothing that can fail.
 
+### `lib/touch_id.zsh`
+
+An install asks this before it builds anything, and again before its first
+approval.
+
+| Step     | Failure                                                                                                           | What happens                                                     | Returns |
+| :------- | :---------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- | ------: |
+| Touch ID | It's set up for `sudo`, in its own configs or one they include, and Apple's module wouldn't stay out of the proof | Prints to comment it out, and in which files, or to update macOS |     `1` |
+| Touch ID | One of those configs is there, but can't be read, where Apple's module wouldn't stay out                          | Prints which file                                                |     `1` |
+
 ### `lib/update.zsh`
 
-| Step             | Failure                                                                      | What happens                                                                                          |                   Returns |
-| :--------------- | :--------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | ------------------------: |
-| Module           | Missing                                                                      | `auto` stops quietly, as that Mac doesn't use Duo. `build` and `rebuild` print to follow the playbook | `0` from `auto`, else `1` |
-| Daily job        | Isn't watching                                                               | `auto` warns, does everything else, then fails                                                        |                       `1` |
-| Release lookup   | Fails                                                                        | Stops before building                                                                                 |                       `1` |
-| Installing       | No terminal, something a build needs is missing, or the helper isn't current | Prints which, before taking the lock                                                                  |                       `1` |
-| Lock             | Another build holds it                                                       | Prints that, and builds nothing                                                                       |                       `1` |
-| Build or install | Fails                                                                        | Stops there, and leaves the update-ready alert standing                                               |                       `1` |
+| Step             | Failure                                                                                                     | What happens                                                                                          |                   Returns |
+| :--------------- | :---------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | ------------------------: |
+| Module           | Missing                                                                                                     | `auto` stops quietly, as that Mac doesn't use Duo. `build` and `rebuild` print to follow the playbook | `0` from `auto`, else `1` |
+| Daily job        | Isn't watching                                                                                              | `auto` warns, does everything else, then fails                                                        |                       `1` |
+| Release lookup   | Fails                                                                                                       | Stops before building                                                                                 |                       `1` |
+| Installing       | No terminal, something a build needs is missing, the helper isn't current, or Touch ID could pass the proof | Prints which, before taking the lock                                                                  |                       `1` |
+| Lock             | Another run holds it for 5 minutes                                                                          | Prints that, and builds nothing                                                                       |                       `1` |
+| After waiting    | The other run already installed the update                                                                  | Prints that, and builds nothing, unless `--reinstall` was given                                       |                       `0` |
+| After waiting    | The other run's install never finished                                                                      | Prints to run `status` and test `sudo`, and builds nothing                                            |                       `1` |
+| Build or install | Fails                                                                                                       | Stops there, and leaves the update-ready alert standing                                               |                       `1` |
 
 ### `lib/verify.zsh`
 
