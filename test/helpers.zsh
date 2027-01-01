@@ -30,7 +30,8 @@ describe() {
 # Checks that a value contains a piece of text.
 expect_contains() {
   if ((${#} != 3)); then
-    print -r -- "expect_contains needs a name, text and a value" >&2
+    fail_check "expect_contains" \
+      "it needs a name, text and a value, not ${#} arguments"
 
     return 2
   fi
@@ -47,7 +48,8 @@ expect_contains() {
 # Checks that two values are equal.
 expect_equal() {
   if ((${#} != 3)); then
-    print -r -- "expect_equal needs a name and two values" >&2
+    fail_check "expect_equal" \
+      "it needs a name and two values, not ${#} arguments"
 
     return 2
   fi
@@ -64,7 +66,8 @@ expect_equal() {
 # Checks that a value doesn't contain a piece of text.
 expect_missing() {
   if ((${#} != 3)); then
-    print -r -- "expect_missing needs a name, text and a value" >&2
+    fail_check "expect_missing" \
+      "it needs a name, text and a value, not ${#} arguments"
 
     return 2
   fi
@@ -81,7 +84,8 @@ expect_missing() {
 # Checks that two files have the same contents.
 expect_same_file() {
   if ((${#} != 3)); then
-    print -r -- "expect_same_file needs a name and two files" >&2
+    fail_check "expect_same_file" \
+      "it needs a name and two files, not ${#} arguments"
 
     return 2
   fi

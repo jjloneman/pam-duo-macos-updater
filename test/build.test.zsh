@@ -97,6 +97,29 @@ test_build_failures() {
   return 0
 }
 
+# Tests a disk that's nearly full.
+test_free_space() {
+  describe "build_module, with little space free"
+  test_case "stops before it looks anything up, but after making room"
+
+  # Given - too little space, and a folder an earlier build left
+  typeset -g FREE_GB=3
+  mkdir -- "${STATE_DIR}/build.old"
+
+  # When - building
+  call build_module "${SANDBOX}/build.log"
+  typeset -g FREE_GB=9
+
+  # Then - it says what it needs, and the folder is gone for the next try
+  expect_equal "status" "1" "${CALL_STATUS}"
+  expect_equal "reason" "only 3 GB is free, and a build needs 4 GB" \
+    "${last_error}"
+  expect_equal "calls" "" "$(read_calls)"
+  expect_equal "state" "" "$(print -r -- "${STATE_DIR}"/*(N:t))"
+
+  return 0
+}
+
 # Tests the log names, and which logs are kept.
 test_logs() {
   describe "name_build_log and prune_build_logs"
@@ -176,15 +199,7 @@ test_preflight_failures() {
   call preflight
   expect_equal "one tool" "otool is missing, and the build needs it" \
     "${last_error}"
-  typeset -ga FAILING=()
-
-  # When/Then - a disk that's nearly full
-  typeset -g FREE_GB=3
-  call preflight
   expect_equal "status" "1" "${CALL_STATUS}"
-  expect_equal "space" "only 3 GB is free, and a build needs 4 GB" \
-    "${last_error}"
-  typeset -g FREE_GB=9
 
   return 0
 }
@@ -216,12 +231,56 @@ test_refusals() {
   return 0
 }
 
+# Tests the folders of builds that never got to clean up.
+test_stale_builds() {
+  local -a state_entries
+
+  describe "build_module, after builds that were stopped"
+  test_case "removes their folders, and nothing else"
+
+  # Given - two such folders, and other things in the state folder
+  mkdir -p -- "${STATE_DIR}"/build.{one,two}/source "${SANDBOX}/linked/inside"
+  mkdir -- "${STATE_DIR}/builds"
+  : > "${STATE_DIR}/build.file"
+  ln -s "${SANDBOX}/linked" "${STATE_DIR}/build.link"
+
+  # When - building
+  call build_module "${SANDBOX}/build.log"
+  state_entries=("${STATE_DIR}"/*(Non:t))
+
+  # Then - only this build's folder is there, and a link wasn't followed
+  expect_equal "status" "0" "${CALL_STATUS}"
+  expect_contains "state" " ${build_dir:t} " " ${state_entries[*]} "
+  expect_equal "other entries" "build.file build.link builds" \
+    "${(j: :)${(@)state_entries:#${build_dir:t}}}"
+  expect_equal "linked" "inside" "$(print -r -- "${SANDBOX}"/linked/*(N:t))"
+
+  test_case "builds anyway when one can't be removed"
+
+  # Given - one holding a folder that nobody can open
+  mkdir -p -- "${STATE_DIR}/build.locked/source/inside"
+  chmod 000 "${STATE_DIR}/build.locked/source"
+
+  # When - building
+  call build_module "${SANDBOX}/build.log"
+  chmod 755 "${STATE_DIR}/build.locked/source"
+
+  # Then - it's only a warning
+  expect_equal "locked status" "0" "${CALL_STATUS}"
+  expect_contains "warning" "couldn't remove ${STATE_DIR}/build.locked, left \
+by an earlier build" "${CALL_OUTPUT}"
+
+  return 0
+}
+
 run_module_tests "build" \
   test_build \
   test_build_failures \
+  test_free_space \
   test_logs \
   test_no_module \
   test_preflight \
   test_preflight_failures \
-  test_refusals
+  test_refusals \
+  test_stale_builds
 exit "$?"
