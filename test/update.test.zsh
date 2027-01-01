@@ -148,6 +148,7 @@ test_rebuild() {
 is_terminal_attached
 preflight
 is_helper_current
+is_touch_id_kept_out
 ${(F)BUILD_STEPS}
 install /build/pam_duo.so /log
 today installed OpenSSL 3.5.10 and duo_unix 2.3.0" "${CALL_OUTPUT}"
@@ -184,7 +185,8 @@ test_rebuild_failures() {
   : > "${PAM_MODULE_PATH}"
 
   for failing_step in load_release_state is_terminal_attached preflight \
-    is_helper_current take_lock build_module install_module; do
+    is_helper_current is_touch_id_kept_out take_lock build_module \
+    install_module; do
     # When - rebuilding with one step failing
     typeset -ga FAILING=("${failing_step}")
     call build_or_rebuild rebuild false false

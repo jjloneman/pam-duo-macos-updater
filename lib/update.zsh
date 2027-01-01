@@ -73,6 +73,32 @@ build_or_rebuild() {
   return "$?"
 }
 
+# Succeeds if an install could start, and then be proven.
+#
+# - Each check says why it failed, and none of them changes anything.
+is_install_possible() {
+  # Installing takes approvals, which need someone at a terminal.
+  if ! is_terminal_attached; then
+    fail "installing needs a terminal, for the Duo approvals"
+
+    return 1
+  fi
+
+  if ! preflight; then
+    return 1
+  fi
+
+  # Without a safe helper, there's no point building anything.
+  if ! is_helper_current; then
+    return 1
+  fi
+
+  # Nor is there if something other than Duo could pass the proof.
+  is_touch_id_kept_out
+
+  return "$?"
+}
+
 # Finds out what's installed and available, and chooses the targets.
 #
 # - It takes whether to ignore the moratorium, as `true` or `false`.
@@ -112,19 +138,7 @@ load_targets() {
 rebuild_now() {
   local log_file
 
-  # Installing takes approvals, which need someone at a terminal.
-  if ! is_terminal_attached; then
-    fail "installing needs a terminal, for the Duo approvals"
-
-    return 1
-  fi
-
-  if ! preflight; then
-    return 1
-  fi
-
-  # Without a safe helper, there's no point building anything.
-  if ! is_helper_current; then
+  if ! is_install_possible; then
     return 1
   fi
 

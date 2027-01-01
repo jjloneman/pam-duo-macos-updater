@@ -60,6 +60,13 @@ is_terminal_attached() {
   return "$?"
 }
 
+# Stands in for `lib/touch_id.zsh`.
+is_touch_id_kept_out() {
+  print_step is_touch_id_kept_out
+
+  return "$?"
+}
+
 # Stands in for `lib/releases.zsh`.
 is_update_ready() {
   succeeds is_update_ready

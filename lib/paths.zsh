@@ -170,6 +170,12 @@ typeset -gr STATE_DIR="${HOME}/.local/state/pam-duo-macos-updater"
 # Order: it's built from STATE_DIR.
 typeset -gr BUILD_LOCK_FILE="${STATE_DIR}/lock"
 
+# What sudo asks for on every Mac, which updating macOS replaces.
+typeset -gr SUDO_CONFIG_FILE="/etc/pam.d/sudo"
+
+# What sudo also asks for on this Mac, which updating macOS keeps.
+typeset -gr SUDO_LOCAL_CONFIG_FILE="/etc/pam.d/sudo_local"
+
 # Wait this long for the helper to swap the module before checking on it.
 typeset -gri SWAP_WAIT_SECONDS=30
 
@@ -179,6 +185,9 @@ typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"
 # The ntfy topic, one line. Required: without it, alerts would silently go
 # nowhere.
 typeset -gr TOPIC_FILE="${HOME}/.config/pam-duo-macos-updater/ntfy-topic"
+
+# Apple's Touch ID module, as it's named on disk.
+typeset -gr TOUCH_ID_MODULE_PATH="/usr/lib/pam/pam_tid.so.2"
 
 # Text in a module that shows a path this user could write, as a grep -E
 # pattern.

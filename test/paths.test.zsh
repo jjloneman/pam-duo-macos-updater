@@ -54,8 +54,11 @@ typeset -grA FIXED_SETTINGS=(
   SHOWN_CHECK_LOG_LINES 5
   SHOWN_INSTALL_LOG_LINES 5
   STALE_CHECK_SECONDS 259200
+  SUDO_CONFIG_FILE "/etc/pam.d/sudo"
+  SUDO_LOCAL_CONFIG_FILE "/etc/pam.d/sudo_local"
   SWAPPED_FLAG "/var/run/pam-duo-macos-updater-swapped"
   SWAP_WAIT_SECONDS 30
+  TOUCH_ID_MODULE_PATH "/usr/lib/pam/pam_tid.so.2"
   USER_PATHS_PATTERN
   "/opt/homebrew|/Users/|duo-build|Cellar|/usr/local/Homebrew"
 )

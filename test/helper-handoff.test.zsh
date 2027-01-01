@@ -26,6 +26,7 @@ source "${REPO_ROOT}/lib/downloads.zsh"
 source "${REPO_ROOT}/lib/install.zsh"
 source "${REPO_ROOT}/lib/logging.zsh"
 source "${REPO_ROOT}/lib/reports.zsh"
+source "${REPO_ROOT}/lib/touch_id.zsh"
 
 # Installs the new module, then checks how that ended and what it left.
 #

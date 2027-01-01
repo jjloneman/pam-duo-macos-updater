@@ -58,10 +58,10 @@ sudo -A /usr/bin/touch ${CONFIRMED_FLAG} with /usr/bin/false" \
 
 # Tests what fails an install before the helper starts.
 test_refusals() {
-  local step_function
+  local failing_step step_function
 
   describe "install_module, before the swap"
-  test_case "installs nothing without the first approval, or a checksum"
+  test_case "installs nothing without the first approval"
 
   # Given - an approval that's refused
   write_modules
@@ -74,16 +74,22 @@ test_refusals() {
     "${last_error}"
   expect_equal "calls" $'sudo -k\nsudo -v' "$(read_calls)"
 
-  # When/Then - with no checksum, there's no approval either
-  typeset -ga FAILING=(new.so)
-  rm -f -- "${SANDBOX}/calls"
-  call install_module "${SANDBOX}/new.so" "${SANDBOX}/build.log"
-  expect_equal "checksum" "1" "${CALL_STATUS}"
-  expect_equal "calls without a checksum" "" "$(read_calls)"
+  test_case "asks for nothing without a checksum, or if Touch ID could pass"
+
+  for failing_step in new.so touch-id; do
+    # When/Then - it stops before the first approval
+    typeset -ga FAILING=("${failing_step}")
+    rm -f -- "${SANDBOX}/calls"
+    call install_module "${SANDBOX}/new.so" "${SANDBOX}/build.log"
+    expect_equal "${failing_step}" "1" "${CALL_STATUS}"
+    expect_equal "${failing_step}'s calls" "" "$(read_calls)"
+  done
 
   test_case "refuses to run without its arguments"
 
   # When/Then - calling each function with none
+  typeset -ga FAILING=()
+
   for step_function in install_module is_module_installed is_swap_done \
     swap_and_prove wait_for_swap; do
     expect_needs_arguments "${step_function}"

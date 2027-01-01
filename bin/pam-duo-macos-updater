@@ -96,8 +96,8 @@ typeset -gr SCRIPT_PATH="${0:A}"
 # - With no `alert` to call, a daily job that stops here only logs why. `auto`
 #   and `status` stop here too, so they say so at once.
 for module_name in alerts build daily_check downloads durations helper install \
-  launchd logging pam_module paths releases reports status terminal update \
-  verify; do
+  launchd logging pam_module paths releases reports status terminal touch_id \
+  update verify; do
   if ! source "${LIB_DIR}/${module_name}.zsh"; then
     print -r -u2 -- "pam-duo-macos-updater: couldn't load" \
       "${LIB_DIR}/${module_name}.zsh"

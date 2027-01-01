@@ -265,8 +265,11 @@ use_test_paths() {
   typeset -g PAM_DIRECTORY="/test/pam"
   typeset -g PAM_MODULE_PATH="${SANDBOX}/pam_duo.so"
   typeset -g STATE_DIR="${SANDBOX}/state"
+  typeset -g SUDO_CONFIG_FILE="${SANDBOX}/sudo"
+  typeset -g SUDO_LOCAL_CONFIG_FILE="${SANDBOX}/sudo_local"
   typeset -g SWAPPED_FLAG="${SANDBOX}/swapped"
   typeset -g TOPIC_FILE="${SANDBOX}/topic"
+  typeset -g TOUCH_ID_MODULE_PATH="${SANDBOX}/pam_tid.so.2"
 
   return 0
 }
