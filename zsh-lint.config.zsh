@@ -12,6 +12,7 @@ SOURCED_FILES=(
   scripts/coverage/*.zsh
   scripts/hooks/*.zsh
   scripts/lint/*.zsh
+  scripts/mutate/*.zsh
   test/*helpers.zsh
 )
 

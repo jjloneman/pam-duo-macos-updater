@@ -28,6 +28,9 @@ Cisco. See [README.md](README.md).
 - `scripts/hooks/`: what the git hooks source.
 - `scripts/coverage.zsh`: the coverage tracer, with its line reading in
   `scripts/coverage/`, whose `options.zsh` also reads the test runner's flags.
+- `scripts/mutate.zsh`: the mutation spot-check, with its parts in
+  `scripts/mutate/` and its list in `test/mutations.txt`. It copies the tree
+  with coverage's `tree.zsh`.
 - `scripts/test.zsh`: runs the named test files, or every `test/*.test.zsh`,
   side by side, printing each one's output in order. Test files must not share
   writable state.
@@ -236,6 +239,17 @@ checks.
     probe's `HUP` handler ran and exited 4, and none of its lines were traced
     (tested 2026-11-11). The helper's `restore_and_exit` is traced only because
     a failed run ID calls it too.
+- **`pnpm mutate`** breaks each line in `test/mutations.txt` in a scratch copy,
+  one at a time, and fails unless a check fails. CI doesn't run it, so run it
+  before any change to the helper is merged, and after changing a listed line or
+  its tests.
+  - `pnpm mutate <part of a name>` tries only those, and `--check` only checks
+    that each entry still applies, as `test/mutate.test.zsh` does in
+    `pnpm test`.
+  - Tests that stop with no failed check are an error, not a kill.
+  - When a mutation survives, add the missing test. `test/real-only.txt` can't
+    hold it, as coverage refuses a line the tests run, so one only a real run
+    could catch is left out, with a comment in the list saying why.
 - **Never bypass hooks** with `--no-verify` without the owner's approval.
 
 ## 📝 OKF records

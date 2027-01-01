@@ -1,0 +1,8 @@
+# One mutation the test catches.
+
+name: big starts at five
+file: lib/demo.zsh
+in: BIG_FROM
+find: 5
+with: 4
+tests: demo
