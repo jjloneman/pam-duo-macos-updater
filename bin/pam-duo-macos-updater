@@ -157,9 +157,19 @@ run_subcommand() {
 
 # Takes this script's lock, held until the process exits.
 #
+# - It takes how many seconds to wait for another run to let go of it. zsystem
+#   returns 2 once that has passed, and 1 for anything else that went wrong.
+#
 # - It must run in the main shell, as a lock taken in `$( )` ends with it.
 take_lock() {
+  if ((${#} != 1)); then
+    fail "take_lock needs a number of seconds to wait"
+
+    return 1
+  fi
+
   local lock_descriptor
+  local -i lock_status=1
 
   # zsystem only opens an existing file, so make sure there is one. A redirect
   # here would drop a lock this process already holds, so it has to be `touch`.
@@ -169,15 +179,26 @@ take_lock() {
     return 1
   fi
 
-  # -t 0 fails at once rather than waiting, and -f stores the file descriptor.
-  if ! zsystem flock -t 0 -f lock_descriptor "${BUILD_LOCK_FILE}" \
-    2> /dev/null; then
-    fail "another pam-duo-macos-updater is already running"
+  # Only another run's lock is worth waiting for, not a file that can't be used.
+  if [[ -f ${BUILD_LOCK_FILE} && -w ${BUILD_LOCK_FILE} ]]; then
+    # -t 0 fails at once rather than waiting, and -f stores the descriptor.
+    if zsystem flock -t 0 -f lock_descriptor "${BUILD_LOCK_FILE}" \
+      2> /dev/null; then
+      return 0
+    fi
 
-    return 1
+    log "waiting up to ${1} seconds for another run to finish"
+    zsystem flock -t "${1}" -f lock_descriptor "${BUILD_LOCK_FILE}"
+    lock_status="$?"
   fi
 
-  return 0
+  if ((lock_status == 2)); then
+    fail "another run still holds the lock"
+  elif ((lock_status != 0)); then
+    fail "couldn't take the lock ${BUILD_LOCK_FILE}"
+  fi
+
+  return "$((lock_status != 0))"
 }
 
 # Removes the build's temporary folder when this script exits.

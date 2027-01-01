@@ -18,6 +18,7 @@ typeset -grA FIXED_SETTINGS=(
   AGENT_LABEL "io.github.jjloneman.pam-duo-macos-updater-check"
   ALERT_TIMEOUT_SECONDS 30
   CHECK_HOUR 10
+  CHECK_LOCK_WAIT_SECONDS 3600
   CLEAN_PATH "/usr/bin:/bin:/usr/sbin:/sbin"
   CONFIRMED_FLAG "/var/run/pam-duo-macos-updater-confirmed"
   DOWNLOAD_TIMEOUT_SECONDS 600
@@ -59,6 +60,7 @@ typeset -grA FIXED_SETTINGS=(
   SWAPPED_FLAG "/var/run/pam-duo-macos-updater-swapped"
   SWAP_WAIT_SECONDS 30
   TOUCH_ID_MODULE_PATH "/usr/lib/pam/pam_tid.so.2"
+  UPDATE_LOCK_WAIT_SECONDS 300
   USER_PATHS_PATTERN
   "/opt/homebrew|/Users/|duo-build|Cellar|/usr/local/Homebrew"
 )

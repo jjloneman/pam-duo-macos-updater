@@ -21,6 +21,10 @@ typeset -gri ALERT_TIMEOUT_SECONDS=30
 # The hour the daily check runs, after the 09:00 Homebrew job.
 typeset -gri CHECK_HOUR=10
 
+# Let the daily check wait this long for an update to end, as one normally takes
+# about 5 minutes. docs/decisions/check-during-build.md has both limits.
+typeset -gri CHECK_LOCK_WAIT_SECONDS=3600
+
 # The only PATH a build sees, so nothing in Homebrew can affect it.
 typeset -gr CLEAN_PATH="/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -162,7 +166,7 @@ typeset -gr STALE_CHECK_SECONDS
 # Where the script keeps what it remembers, and builds.
 typeset -gr STATE_DIR="${HOME}/.local/state/pam-duo-macos-updater"
 
-# The lock that keeps two builds from running at once.
+# The lock that keeps an update and the daily check from running at once.
 #
 # - Nothing may delete it, or open it again while it's held, as either one lets
 #   a second run take the lock.
@@ -188,6 +192,9 @@ typeset -gr TOPIC_FILE="${HOME}/.config/pam-duo-macos-updater/ntfy-topic"
 
 # Apple's Touch ID module, as it's named on disk.
 typeset -gr TOUCH_ID_MODULE_PATH="/usr/lib/pam/pam_tid.so.2"
+
+# Let an update wait this long for a check, or another update, to end.
+typeset -gri UPDATE_LOCK_WAIT_SECONDS=300
 
 # Text in a module that shows a path this user could write, as a grep -E
 # pattern.

@@ -229,6 +229,7 @@ use_test_addresses() {
 use_test_limits() {
   typeset -g ALERT_TIMEOUT_SECONDS=11
   typeset -g CHECK_HOUR=6
+  typeset -g CHECK_LOCK_WAIT_SECONDS=13
   typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
   typeset -g KEPT_BUILD_LOGS=2
   typeset -g LOOKUP_TIMEOUT_SECONDS=22
@@ -244,6 +245,7 @@ use_test_limits() {
   typeset -g SHOWN_INSTALL_LOG_LINES=2
   typeset -g STALE_CHECK_SECONDS=1000
   typeset -g SWAP_WAIT_SECONDS=3
+  typeset -g UPDATE_LOCK_WAIT_SECONDS=12
 
   return 0
 }

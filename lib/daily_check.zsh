@@ -99,6 +99,20 @@ alert_if_update_ready() {
   return "$?"
 }
 
+# Waits for a running update to end, then checks.
+#
+# - Nothing is read before then, as what's read in the middle of an update would
+#   soon be wrong.
+check_in_turn() {
+  if ! take_lock "${CHECK_LOCK_WAIT_SECONDS}"; then
+    return 1
+  fi
+
+  check_versions
+
+  return "$?"
+}
+
 # Compares the module with the latest releases, and alerts about what's found.
 #
 # - Returns 1 for a missing module, a failed lookup, or an alert that couldn't
@@ -147,7 +161,7 @@ run_daily_check() {
   # Note when this started, as launchd's log has no timestamps of its own.
   log "check starting"
 
-  if ! check_versions; then
+  if ! check_in_turn; then
     # Alert with why, at most daily, and fail so launchd records it too.
     alert check-failed "Daily check failed: ${last_error}" \
       "${REALERT_FAILURE_SECONDS}"

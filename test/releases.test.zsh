@@ -122,6 +122,29 @@ test_failed_lookup() {
   return 0
 }
 
+# Tests reading what's installed again, as after a wait.
+test_installed_versions() {
+  describe "load_installed_versions"
+  test_case "reads the module again, and no release list"
+
+  # Given - what was found before another run replaced the module
+  use_newer_releases
+  call load_release_state "${FAKE_NOW}"
+  typeset -gA RELEASES_BY_URL=()
+  typeset -g module_openssl="4.2.11"
+
+  # When - reading it
+  call load_installed_versions
+
+  # Then - only what's installed changes
+  expect_equal "status" "0" "${CALL_STATUS}"
+  expect_equal "installed" "4.2.11 2.3.0" \
+    "${installed_openssl} ${installed_duo}"
+  expect_equal "latest" "4.2.11 2.4.0" "${latest_openssl} ${latest_duo}"
+
+  return 0
+}
+
 # Tests what's read from the release lists.
 test_release_state() {
   describe "load_release_state"
@@ -257,6 +280,7 @@ use_newer_releases() {
 run_module_tests "releases" \
   test_failed_duo_lookup \
   test_failed_lookup \
+  test_installed_versions \
   test_release_state \
   test_series_ending \
   test_unusable_answers

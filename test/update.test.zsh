@@ -20,7 +20,13 @@ typeset -g target_duo="2.3.0" target_openssl="3.5.10"
 
 # What an update that's ready prints before it's built, and what a build then
 # prints.
-typeset -gra BUILD_STEPS=(take_lock "targets. Build log: /log" "build /log")
+typeset -gra BUILD_STEPS=(
+  "take_lock 12"
+  load_installed_versions
+  choose_targets
+  "targets. Build log: /log"
+  "build /log"
+)
 typeset -gra LOAD_STEPS=("load 12345" choose_targets "held releases")
 
 source "${0:A:h}/helpers.zsh"
@@ -70,7 +76,7 @@ test_build_failures() {
   : > "${PAM_MODULE_PATH}"
 
   for failing_step in load_release_state choose_targets preflight take_lock \
-    build_module; do
+    load_installed_versions build_module; do
     # When - building with one step failing
     typeset -ga FAILING=("${failing_step}")
     call build_or_rebuild build false false
@@ -176,6 +182,7 @@ test_rebuild_failures() {
     build_module "build /log"
     install_module "install /build/pam_duo.so /log"
     load_release_state "load 12345"
+    take_lock "take_lock 12"
   )
 
   describe "build_or_rebuild rebuild, when a step fails"
@@ -185,8 +192,8 @@ test_rebuild_failures() {
   : > "${PAM_MODULE_PATH}"
 
   for failing_step in load_release_state is_terminal_attached preflight \
-    is_helper_current is_touch_id_kept_out take_lock build_module \
-    install_module; do
+    is_helper_current is_touch_id_kept_out take_lock \
+    load_installed_versions build_module install_module; do
     # When - rebuilding with one step failing
     typeset -ga FAILING=("${failing_step}")
     call build_or_rebuild rebuild false false
@@ -216,8 +223,11 @@ test_refusals() {
 isn't installed yet; follow the playbook first" "${CALL_OUTPUT}"
 
   # When/Then - calling each function with none
+  expect_needs_arguments build_only
   expect_needs_arguments build_or_rebuild
+  expect_needs_arguments is_build_needed
   expect_needs_arguments load_targets
+  expect_needs_arguments rebuild_now
 
   return 0
 }

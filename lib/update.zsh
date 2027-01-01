@@ -6,16 +6,28 @@
 
 # Builds and verifies the targets without installing them.
 #
-# - It takes a lock, so two runs can't build at the same time.
+# - It takes whether to build even when up to date, as `true` or `false`.
 build_only() {
+  if ((${#} != 1)); then
+    fail "build_only needs to know whether to build when up to date"
+
+    return 1
+  fi
+
   local log_file
 
   if ! preflight; then
     return 1
   fi
 
-  if ! take_lock; then
+  if ! wait_for_turn; then
     return 1
+  fi
+
+  if ! is_build_needed "${1}"; then
+    report_finished_elsewhere
+
+    return "$?"
   fi
 
   log_file="$(name_build_log)"
@@ -55,20 +67,37 @@ build_or_rebuild() {
   fi
 
   # Stop if there's nothing to do, unless a rebuild was asked for anyway.
-  if [[ ${reinstall} != true ]]; then
-    if ! is_update_ready; then
-      print -r -- "Already up to date: OpenSSL ${installed_openssl}," \
-        "duo_unix ${installed_duo}. Use --reinstall to rebuild anyway."
+  if ! is_build_needed "${reinstall}"; then
+    print -r -- "Already up to date: OpenSSL ${installed_openssl}," \
+      "duo_unix ${installed_duo}. Use --reinstall to rebuild anyway."
 
-      return 0
-    fi
+    return 0
   fi
 
   if [[ ${subcommand} == rebuild ]]; then
-    rebuild_now
+    rebuild_now "${reinstall}"
   else
-    build_only
+    build_only "${reinstall}"
   fi
+
+  return "$?"
+}
+
+# Succeeds if there's an update to build, or a build was asked for anyway.
+#
+# - It takes whether to build even when up to date, as `true` or `false`.
+is_build_needed() {
+  if ((${#} != 1)); then
+    fail "is_build_needed needs to know whether to build when up to date"
+
+    return 1
+  fi
+
+  if [[ ${1} == true ]]; then
+    return 0
+  fi
+
+  is_update_ready
 
   return "$?"
 }
@@ -134,16 +163,28 @@ load_targets() {
 
 # Builds, verifies, installs, and proves a new module right now.
 #
-# - It takes a lock, so two runs can't build or swap at the same time.
+# - It takes whether to build even when up to date, as `true` or `false`.
 rebuild_now() {
+  if ((${#} != 1)); then
+    fail "rebuild_now needs to know whether to build when up to date"
+
+    return 1
+  fi
+
   local log_file
 
   if ! is_install_possible; then
     return 1
   fi
 
-  if ! take_lock; then
+  if ! wait_for_turn; then
     return 1
+  fi
+
+  if ! is_build_needed "${1}"; then
+    report_finished_elsewhere
+
+    return "$?"
   fi
 
   log_file="$(name_build_log)"
@@ -162,6 +203,25 @@ rebuild_now() {
   log "installed OpenSSL ${target_openssl} and duo_unix ${target_duo}"
 
   return "$?"
+}
+
+# Says that another run installed the update while this one waited.
+#
+# - It fails if that run never finished its install, as the module in place
+#   then hasn't been proven.
+report_finished_elsewhere() {
+  local installed_text="OpenSSL ${installed_openssl}, duo_unix ${installed_duo}"
+
+  if [[ -e ${SWAPPED_FLAG} ]]; then
+    fail "another run installed ${installed_text}, but didn't finish: run" \
+      "pam-duo-macos-updater status, then test sudo"
+
+    return 1
+  fi
+
+  print -r -- "Nothing left to do: another run installed ${installed_text}."
+
+  return 0
 }
 
 # Rebuilds if a release is ready, called by `update`.
@@ -199,9 +259,28 @@ update_if_ready() {
     return "${failed}"
   fi
 
-  if ! rebuild_now; then
+  if ! rebuild_now false; then
     return 1
   fi
 
   return "${failed}"
+}
+
+# Takes the lock, so two runs can't build or swap at the same time, then chooses
+# the targets again.
+#
+# - It may have waited for another run, so it reads what's installed again. It
+#   doesn't look up the releases again, as that wait is only minutes.
+wait_for_turn() {
+  if ! take_lock "${UPDATE_LOCK_WAIT_SECONDS}"; then
+    return 1
+  fi
+
+  if ! load_installed_versions; then
+    return 1
+  fi
+
+  choose_targets
+
+  return "$?"
 }
