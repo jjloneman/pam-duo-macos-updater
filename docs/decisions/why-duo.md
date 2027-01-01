@@ -15,9 +15,11 @@ tags:
   - security-key
   - sudo
   - touch-id
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
-verified: { by: "human:jjloneman", at: "2026-11-11T06:20:35Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-11-11T06:20:35Z" }
+  - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
 sources:
   - id: duo-free
     resource: https://duo.com/pricing/duo-free

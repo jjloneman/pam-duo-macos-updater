@@ -11,9 +11,11 @@ tags:
   - proof
   - sudo
   - verified-push
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
-verified: { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
+  - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
