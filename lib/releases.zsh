@@ -231,7 +231,7 @@ release_fields() {
   local releases
   local url="${1}" prefix="${2}" pattern="${3}" cutoff="${4}" installed="${5}"
 
-  if ! releases="$(fetch_url "${url}?per_page=${RELEASES_PER_PAGE}")"; then
+  if ! releases="$(fetch_releases "${url}" "${prefix}${installed}")"; then
     return 1
   fi
 

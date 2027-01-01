@@ -76,6 +76,10 @@ typeset -gr LOG_DIR="${HOME}/Library/Logs/pam-duo-macos-updater"
 # Give up on a web page or release list after this long, as they're small.
 typeset -gri LOOKUP_TIMEOUT_SECONDS=60
 
+# Read no more pages of releases than this. OpenSSL's filled 4 in January 2027,
+# so reaching it means something is wrong.
+typeset -gri MAX_RELEASE_PAGES=20
+
 # A build needs well under this much space, but a full disk fails confusingly.
 typeset -gri MIN_FREE_GB=2
 
@@ -144,7 +148,7 @@ fi
 
 typeset -gr REALERT_SECONDS
 
-# The most releases GitHub lists on one page, which covers years of them.
+# The most releases GitHub lists on one page.
 typeset -gri RELEASES_PER_PAGE=100
 
 # Show this much of a build's log when a step fails, to fit a compiler error.

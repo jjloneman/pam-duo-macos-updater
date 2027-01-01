@@ -40,8 +40,8 @@ date() {
 }
 
 # Stands in for `lib/downloads.zsh`, failing for a URL with nothing to send.
-fetch_url() {
-  local body="${RELEASES_BY_URL[${1%\?per_page=50}]:-}"
+fetch_releases() {
+  local body="${RELEASES_BY_URL[${1}]:-}"
 
   if [[ -z ${body} ]]; then
     return 22

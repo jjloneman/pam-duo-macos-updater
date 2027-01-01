@@ -260,6 +260,7 @@ test_openssl_checksum_missing() {
   expect_needs_arguments download_verified
   expect_needs_arguments fetch_duo_checksum
   expect_needs_arguments fetch_openssl_checksum
+  expect_needs_arguments fetch_releases
   expect_needs_arguments fetch_url
   expect_needs_arguments read_openssl_digest
   expect_needs_arguments sha256_of

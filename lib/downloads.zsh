@@ -1,5 +1,16 @@
 # Fetches the releases' data, checksums and tarballs, and checks what arrives.
 
+# Says whether a page of releases is the last one needed, for fetch_releases.
+#
+# - Anything but a list, such as an error's object, would otherwise look like a
+#   page that isn't full.
+typeset -gr PAGE_ROLE_FILTER='
+  if type != "array" then error("not a list of releases")
+  elif length < $page_size or any(.[]; .tag_name == $tag) then "last"
+  else "more"
+  end
+'
+
 # Downloads a file, and deletes it unless its checksum matches.
 download_verified() {
   if ((${#} != 3)); then
@@ -133,6 +144,50 @@ fetch_openssl_checksum() {
   print -r -- "${checksum}"
 
   return 0
+}
+
+# Prints a repo's releases as one list, newest first.
+#
+# - It takes the releases URL and the installed release's tag, and reads pages
+#   until one lists that tag. Everything published since is on those pages.
+#
+# - A page that isn't full is the last one. That tag is gone if none lists it.
+fetch_releases() {
+  if ((${#} != 2)); then
+    fail "fetch_releases needs a URL and a tag"
+
+    return 1
+  fi
+
+  local page_releases page_role releases=""
+  local -i page page_limit="${MAX_RELEASE_PAGES}"
+
+  for ((page = 1; page <= page_limit; page++)); do
+    if ! page_releases="$(fetch_url \
+      "${1}?per_page=${RELEASES_PER_PAGE}&page=${page}")"; then
+      return 1
+    fi
+
+    # -e fails on a page that's empty, rather than reading on.
+    if ! page_role="$(print -r -- "${page_releases}" | jq -re \
+      --arg tag "${2}" --argjson page_size "${RELEASES_PER_PAGE}" \
+      "${PAGE_ROLE_FILTER}")"; then
+      return 1
+    fi
+
+    releases+="${page_releases}"$'\n'
+
+    if [[ ${page_role} == last ]]; then
+      # These are far too long to pass as an argument, so they're piped.
+      print -r -- "${releases}" | jq -s add
+
+      return "$?"
+    fi
+  done
+
+  fail "${2} isn't in the newest $((page_limit * RELEASES_PER_PAGE)) releases"
+
+  return 1
 }
 
 # Prints a URL's body, failing on any HTTP error.

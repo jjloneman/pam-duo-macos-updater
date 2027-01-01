@@ -233,6 +233,7 @@ use_test_limits() {
   typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
   typeset -g KEPT_BUILD_LOGS=2
   typeset -g LOOKUP_TIMEOUT_SECONDS=22
+  typeset -g MAX_RELEASE_PAGES=3
   typeset -g MIN_FREE_GB=4
   typeset -g MORATORIUM_DAYS=5
   typeset -g NETWORK_RETRIES=2
