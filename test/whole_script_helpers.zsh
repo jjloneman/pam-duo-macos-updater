@@ -129,7 +129,7 @@ prepare_script() {
   cp -- "${copy}/libexec/pam-duo-macos-updater-root" "${HELPER_PATH}"
   chmod 755 "${SANDBOX}/libexec" "${HELPER_PATH}"
 
-  print -rl -- "OpenSSL 3.5.9 29 Sep 2026" "3.5.9" "2.3.0" \
+  print -rl -- "OpenSSL 3.5.9 29 Sep 2026" "3.5.9" "pam_duo/2.3.0" \
     > "${PAM_MODULE_PATH}"
   print -r -- "not a tarball" > "${SANDBOX}/tarball"
   tarball_sum="$(shasum -a 256 "${SANDBOX}/tarball")"
