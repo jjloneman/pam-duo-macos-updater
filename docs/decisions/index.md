@@ -18,8 +18,8 @@ description:
   directly and defines stand-ins for whatever it calls, and one file holds every
   setting the modules use, for tests to replace.
 - [What auto and status return for standing problems](standing-problems.md) -
-  Both commands will print every problem that needs a person and return 1, using
-  one list, while a release that is ready or held never counts.
+  Both commands print every problem that needs a person and return 1, using one
+  list, while a release that is ready or held never counts.
 - [What comes from jj-kit and okf-tools](repo-tooling.md) - The zsh linter,
   formatter config, setup action, release steps and PR checks come from jj-kit,
   and record checks and sign-off from okf-tools, both the owner's, while the git

@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:10:28Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T12:04:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
@@ -59,51 +59,56 @@ them with `EXIT_*` constants.
 
 `bin/pam-duo-macos-updater` runs as the user.
 
-| Status | Meaning                                                                                                                                   |
-| -----: | :---------------------------------------------------------------------------------------------------------------------------------------- |
-|    `0` | The command did what it was asked, or there was nothing to do, such as `auto` on a Mac with no module. `--help` and `-h` print the usage. |
-|    `1` | Something failed, and the script printed why. The daily `check` also sends an alert where it can.                                         |
-|    `2` | Usage: no subcommand or an unknown one, an option it doesn't take, or an option before it. Nothing ran.                                   |
+| Status | Meaning                                                                                                                                         |
+| -----: | :---------------------------------------------------------------------------------------------------------------------------------------------- |
+|    `0` | The command did what it was asked, or there was nothing to do, such as `auto` on a Mac that doesn't use Duo. `--help` and `-h` print the usage. |
+|    `1` | Something failed, and the script printed why. The daily `check` also sends an alert where it can.                                               |
+|    `2` | Usage: no subcommand or an unknown one, an option it doesn't take, or an option before it. Nothing ran.                                         |
 
 - **A helper failure becomes `1`:** the script maps the helper's status to a
   message, shows the last lines of the helper's log, and exits `1`.
 
 ### Standing problems
 
-`auto` and `status` also run while something is already wrong. This is what each
-returns today when that is the only problem and no update is ready. Tested on
-2026-12-27, in a sandbox with stand-ins for launchd and the release lookup,
-except a helper that differs from the repo's, which is Inference.
+`auto` and `status` also run while something is already wrong, and both count
+the same list. This is what each returns when that is the only problem and no
+update is ready. Tested on 2027-01-02, in a sandbox with stand-ins for launchd
+and the network: some rows by running the whole script, in
+`test/whole-script.test.zsh`, and the rest by their module's own test. The ntfy
+topic's row was Tested on 2026-12-27, before the change.
 
 | Problem                                                                     | `auto` | `status` |
 | :-------------------------------------------------------------------------- | -----: | -------: |
 | The daily job isn't loaded, or hasn't succeeded for 3 days                  |    `1` |      `1` |
-| An install never finished                                                   |    `0` |      `1` |
-| The helper is missing, not safely owned by root, or differs from the repo's |    `0` |      `1` |
-| An installed release is no longer listed                                    |    `0` |      `0` |
-| An alert is standing, such as a failed check                                |    `0` |      `0` |
-| The daily job's last run failed                                             |    `0` |      `0` |
-| The ntfy topic file is missing                                              |    `0` |      `0` |
-| OpenSSL's series is within 180 days of the end of its support, or past it   |    `0` |      `0` |
-| The module is missing                                                       |    `0` |      `0` |
+| The last daily check failed, and none has succeeded since                   |    `1` |      `1` |
+| An install never finished                                                   |    `1` |      `1` |
+| The helper is missing, not safely owned by root, or differs from the repo's |    `1` |      `1` |
+| An installed release is no longer listed                                    |    `1` |      `1` |
+| OpenSSL's series is within 30 days of the end of its support, or past it    |    `1` |      `1` |
+| OpenSSL's series is 31 to 180 days from that end                            |    `0` |      `0` |
+| The module is missing, where the daily job was set up                       |    `1` |      `1` |
+| The module is missing on a Mac with no sign of Duo                          |    `0` |      `0` |
 | The module's versions can't be read                                         |    `1` |      `1` |
+| An alert is standing, but its problem is over                               |    `0` |      `0` |
+| The ntfy topic file is missing, and no alert has been due                   |    `0` |      `0` |
 
-- **A missing module hides everything else:** both commands stop there and
-  return `0`, even with an unfinished install.
+- **The rules are in**
+  [What auto and status return for standing problems](../decisions/standing-problems.md).
+- **A missing module hides only the release lookup,** which needs it. Both
+  commands still report the rest. "Set up" means the job's plist exists, and an
+  install that never finished counts the same.
 - **A job that has never succeeded** counts once its plist is 3 days old, or at
   once with no plist. Before that, both commands say it hasn't succeeded yet and
-  return `0`.
+  return `0`, unless its last run failed.
+- **An install that's still running** isn't an unfinished one. Both say another
+  run is still working, and don't count it.
 - **An update that's ready** makes `auto` return `1` when it can't install it,
-  such as with no terminal. `status` returns `0`.
-- **A failed release lookup** makes both return `1`, and hides the warning about
-  OpenSSL's series.
-- **A `0` can be silent:** of the rows where it returns `0`, `auto` prints only
-  the one about OpenSSL's series. `status` doesn't check for two of them:
-  - a release that's no longer listed shows only once the daily check finds it,
-    in its log lines or as a standing alert;
-  - a missing topic file shows only in those log lines, and only when an alert
-    was due.
-- **This will change.**
-  [Issue 33](https://github.com/jjloneman/pam-duo-macos-updater/issues/33) will
-  make both commands report standing problems and return `1`. Its rules are in
-  [What auto and status return for standing problems](../decisions/standing-problems.md).
+  such as with no terminal. `status` returns `0`. `auto` installs one even with
+  a standing problem, and still returns `1`.
+- **A failed release lookup** makes both return `1`, and hides only whether the
+  installed releases are still listed.
+- **A missing topic file** isn't looked for by either, so it goes unnoticed
+  until an alert is due. The daily check can't send that one, so it fails, and
+  both then return `1` for the failed check (Tested 2027-01-02).
+  [Issue 31](https://github.com/jjloneman/pam-duo-macos-updater/issues/31) makes
+  the file itself count.

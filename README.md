@@ -87,9 +87,9 @@ setup it comes from.
   is optional.
 - **Silence doesn't mean the daily check is alive.** It only runs while you're
   logged in, and a stopped check can't alert you. The tool's `auto` and `status`
-  commands warn when its job isn't loaded, or after 3 days without a successful
-  check, but only when you run them. Reinstalling a job that has never worked
-  restarts those 3 days. See
+  commands warn when its job isn't loaded, when its last check failed, or after
+  3 days without a successful one, but only when you run them. Reinstalling a
+  job that has never worked restarts those 3 days. See
   [how a dead daily check gets noticed](docs/decisions/dead-daily-check.md) for
   the planned fix.
 - **Nothing installs unattended, by design.** You need to be there, with your

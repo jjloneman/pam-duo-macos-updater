@@ -16,8 +16,8 @@ tags:
   - sudo
   - touch-id
   - undo
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:18:29Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
 verified: { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
 sources:
   - id: daily-check
@@ -892,8 +892,8 @@ first:
   lasts before it expires, whether closing a window reaches the helper through
   the real `sudo`, and the commands that need root or your password.
 
-The messages are from the code as of 2027-01-02. [#29], [#30] and [#33] will
-change some of them.
+The messages are from the code as of 2027-01-02. [#29] and [#30] will change
+some of them.
 
 [^daily-check]: The daily check and its alerts.
 
@@ -911,6 +911,5 @@ change some of them.
 [#28]: https://github.com/jjloneman/pam-duo-macos-updater/issues/28
 [#29]: https://github.com/jjloneman/pam-duo-macos-updater/issues/29
 [#30]: https://github.com/jjloneman/pam-duo-macos-updater/issues/30
-[#33]: https://github.com/jjloneman/pam-duo-macos-updater/issues/33
 [#36]: https://github.com/jjloneman/pam-duo-macos-updater/issues/36
 [#66]: https://github.com/jjloneman/pam-duo-macos-updater/issues/66

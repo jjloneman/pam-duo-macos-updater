@@ -2,8 +2,8 @@
 type: Decision
 title: "What auto and status return for standing problems"
 description:
-  "Both commands will print every problem that needs a person and return 1,
-  using one list, while a release that is ready or held never counts."
+  "Both commands print every problem that needs a person and return 1, using one
+  list, while a release that is ready or held never counts."
 tags:
   - alerts
   - auto
@@ -13,8 +13,8 @@ tags:
   - openssl
   - standing-problems
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:00:14Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T12:04:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
@@ -23,15 +23,15 @@ verified:
 # What auto and status return for standing problems
 
 `auto` is the command `update` runs, and `status` is the one a person or a
-script runs to see how things are. Both can end with `0` while something is
-wrong. [Exit codes](../references/exit-codes.md) lists what each returns today.
+script runs to see how things are. Both used to end with `0` while something was
+wrong. [Exit codes](../references/exit-codes.md) lists what each returns now.
 
 ## Decision
 
 The owner chose the first four parts on 2026-12-27, and approved the rules after
 them the same day.
-[Issue 33](https://github.com/jjloneman/pam-duo-macos-updater/issues/33) adds
-all of it, and none of it is built yet.
+[Issue 33](https://github.com/jjloneman/pam-duo-macos-updater/issues/33) built
+it, in `lib/standing_problems.zsh`.
 
 A **standing problem** is something that stays wrong, or soon will be, until a
 person acts.
@@ -61,7 +61,7 @@ Options that lost:
 Options that lost:
 
 - **Rejected: `1` only when it couldn't read something.** An unfinished install
-  would then count as success, and it fails today (Tested 2026-12-27).
+  would then count as success, and it failed before this (Tested 2026-12-27).
 - **Rejected: a separate number for a standing problem.** Either way a person
   reads the output, and
   [issue 60](https://github.com/jjloneman/pam-duo-macos-updater/issues/60) plans
@@ -91,8 +91,8 @@ The 30 days is a judgment, not a measured value.
 
 Options that lost:
 
-- **Rejected: never, as today.** The daily check alerts that Duo can't be
-  approving `sudo`, while `update` says nothing (Tested 2026-12-27).
+- **Rejected: never, as before.** The daily check alerts that Duo can't be
+  approving `sudo`, while `update` said nothing (Tested 2026-12-27).
 - **Rejected: when `sudo`'s PAM settings still name the module.** With both
   removed, `update` would go quiet while the daily check still alerts.
 
@@ -124,10 +124,26 @@ Options that lost:
 - **What the Mac can answer alone is reported before the release lookup,** so
   being offline hides none of it.
 - **An install that's still running isn't an unfinished one.** The helper's
-  marker exists during both, so the lock has to tell them apart (Inferred
-  2026-12-27, from the code).
-- **Problems go to stderr and facts to stdout.** Today they're mixed (Tested
-  2026-12-27).
+  marker exists during both, so the lock tells them apart (Tested 2027-01-02,
+  with a second process holding it). While another run holds the lock, both
+  commands say it's too soon to tell.
+- **Problems go to stderr and facts to stdout.**
+
+### How a failed daily check is noticed
+
+Claims here are Tested 2027-01-02 in a sandbox, unless marked otherwise.
+
+- **A check that fails leaves a file in the state folder,**
+  `last-check-failure`, and one that succeeds removes it. While it's there, both
+  commands fail. It records the problem, not the alert, so it's there even when
+  no alert could be sent.
+- **launchd's own record covers a run that died before the script could write
+  that file.** Any exit code but `0` counts, and so does a signal.
+- **A check run by hand clears launchd's record** only when its success is later
+  than the last line in `check.log`, which only launchd's runs write to. If the
+  two are in the same second, or either time is missing, the failure stands.
+- **While a check is running, launchd's record isn't judged,** since it's still
+  about the run before.
 
 ## Why
 
@@ -145,6 +161,10 @@ Options that lost:
   When the last success was recorded has to be weighed too.
 - **A job that dies before the script starts sends no alert,** so `auto` would
   otherwise stay quiet for up to 3 days (Inferred 2026-12-27, from the code).
+- **A number isn't enough to read that exit code.** launchd printed
+  `78: EX_CONFIG` for one job on this Mac, and for one that a signal ended, no
+  exit code at all, but `last terminating signal = Killed: 9` (Tested
+  2027-01-02).
 
 ## Consequences
 
@@ -164,8 +184,16 @@ Options that lost:
 - **A first setup fails `auto` for a while,** between setting up the daily job
   and adding the module. So does removing the module but not the job. This
   follows from the design too.
+- **A check that starts while either command tests the lock may wait about a
+  second,** and only when an install's marker is there (Inferred 2027-01-02,
+  from the code).
 
 ## Not verified
 
-- **What launchd reports for a run that a signal killed.** It may not give a
-  numeric exit code.
+- **Whether a restart, a logout or reinstalling the job clears launchd's
+  record.** It's assumed to, which is why a failed check leaves its own file.
+- **A run that dies without a word after a good check by hand.** launchd's log
+  then shows nothing newer than that check, so it's missed until the last
+  success is 3 days old (Inferred 2027-01-02, from the code).
+- **A real launchd job's failure.** The tests use a stand-in that prints the
+  lines above.

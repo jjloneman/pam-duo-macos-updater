@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - signals
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:19:07Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T12:04:27Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
@@ -105,8 +105,9 @@ stand-in for the lock, in `test/daily-run.test.zsh`.
 `bin/pam-duo-macos-updater` loads these, and they run as the user. Each row was
 Tested on 2026-12-28, by the module's own test or by a probe, unless it says
 otherwise. Those on waiting, options, release pages, Touch ID, free space and
-folders left behind were Tested on 2027-01-01. The last column is what the
-function returns, and the script exits `1` after anything but a `0`.
+folders left behind were Tested on 2027-01-01, and those on standing problems
+and the last check on 2027-01-02. The last column is what the function returns,
+and the script exits `1` after anything but a `0`.
 
 A function called with the wrong number of arguments prints what it needs and
 returns `1`, or `2` from `to_seconds`.
@@ -158,14 +159,15 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/daily_check.zsh`
 
-| Step                | Failure                                       | What happens                                                                                                                            | Returns |
-| :------------------ | :-------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------- | ------: |
-| Module              | Missing                                       | Prints that Duo can't be approving `sudo`, and looks nothing up                                                                         |     `1` |
-| Release lookup      | Fails, or the module's versions can't be read | Skips every alert, an unfinished install's and the helper's included. Issue 26 makes it send those two first                            |     `1` |
-| Any one alert       | Can't be sent                                 | Tries the rest, then fails                                                                                                              |     `1` |
-| Clearing alerts     | `rm` fails                                    | Carries on, and `status` keeps showing the alert. Inference                                                                             |     `0` |
-| The whole check     | Fails, for any reason above                   | Alerts that the daily check failed, with the last reason printed, at most every 20 hours, and leaves the time of the last success alone |     `1` |
-| Recording a success | The state folder can't be written             | Prints zsh's own error and still returns `0`, so `auto` and `status` warn once the last success is 3 days old                           |     `0` |
+| Step                | Failure                                       | What happens                                                                                                                                                                                                         | Returns |
+| :------------------ | :-------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------: |
+| Module              | Missing                                       | Prints that Duo can't be approving `sudo`, and looks nothing up                                                                                                                                                      |     `1` |
+| Release lookup      | Fails, or the module's versions can't be read | Skips every alert, an unfinished install's and the helper's included. Issue 26 makes it send those two first                                                                                                         |     `1` |
+| Any one alert       | Can't be sent                                 | Tries the rest, then fails                                                                                                                                                                                           |     `1` |
+| Clearing alerts     | `rm` fails                                    | Carries on, and `status` keeps showing the alert. Inference                                                                                                                                                          |     `0` |
+| The whole check     | Fails, for any reason above                   | Alerts that the daily check failed, with the last reason printed, at most every 20 hours, and leaves the time of the last success alone. Records the failure too, so `auto` and `status` fail until a check succeeds |     `1` |
+| Recording a failure | The state folder can't be written             | Prints `touch`'s own error, and still alerts. launchd's own record of the run still shows `auto` and `status` that it failed. Inference                                                                              |     `1` |
+| Recording a success | The state folder can't be written             | Prints zsh's own error and still returns `0`, so `auto` and `status` warn once the last success is 3 days old                                                                                                        |     `0` |
 
 ### `lib/downloads.zsh`
 
@@ -189,12 +191,12 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/helper.zsh`
 
-| Step                | Failure                                                                                   | What happens                                                            | Returns |
-| :------------------ | :---------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- | ------: |
-| Checking the helper | Missing, not owned by root with mode 755, its folder isn't, or it differs from the repo's | Prints which. A build that would install, and `status`, both fail on it |     `1` |
-| Installing it       | No terminal, or the repo's copy is missing                                                | Prints which, before any `sudo`                                         |     `1` |
-| Installing it       | The approval is refused, or `install` can't make the folder or copy the file              | Prints which, and never says it installed anything                      |     `1` |
-| Checking the result | What's in place isn't the repo's copy                                                     | Prints that it differs, though the approval was used                    |     `1` |
+| Step                | Failure                                                                                   | What happens                                                                 | Returns |
+| :------------------ | :---------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------- | ------: |
+| Checking the helper | Missing, not owned by root with mode 755, its folder isn't, or it differs from the repo's | Prints which. A build that would install, `auto` and `status` all fail on it |     `1` |
+| Installing it       | No terminal, or the repo's copy is missing                                                | Prints which, before any `sudo`                                              |     `1` |
+| Installing it       | The approval is refused, or `install` can't make the folder or copy the file              | Prints which, and never says it installed anything                           |     `1` |
+| Checking the result | What's in place isn't the repo's copy                                                     | Prints that it differs, though the approval was used                         |     `1` |
 
 ### `lib/install.zsh`
 
@@ -210,15 +212,17 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/launchd.zsh`
 
-| Step               | Failure                                                                                               | What happens                                                                                                             |    Returns |
-| :----------------- | :---------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------- | ---------: |
-| Folders or plist   | Can't be made or written                                                                              | Prints the command's or zsh's own error. The job already loaded is left alone                                            |        `1` |
-| Checking the plist | It's invalid                                                                                          | Prints which file. The old job is already unloaded and its plist replaced, so no daily job is left. Issue 34 fixes it    |        `1` |
-| Loading the job    | launchd refuses it                                                                                    | Prints which file, with no daily job left, as above                                                                      |        `1` |
-| Is it watching?    | The job isn't loaded                                                                                  | Warns, and says how to fix it                                                                                            |        `1` |
-| Is it watching?    | The last success is over 3 days old, or there has been none since the plist was written that long ago | Warns, with the date if there is one                                                                                     |        `1` |
-| Is it watching?    | The success marker is empty or isn't a number                                                         | Prints zsh's own error, and counts the job as working. Issue 31 checks it first                                          |        `0` |
-| Is it watching?    | The success marker can't be read                                                                      | Counts it as never having succeeded. It passes, with a note, only while the plist is under 3 days old. Tested 2026-12-28 | `0` or `1` |
+| Step               | Failure                                                                                                 | What happens                                                                                                             |    Returns |
+| :----------------- | :------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------- | ---------: |
+| Folders or plist   | Can't be made or written                                                                                | Prints the command's or zsh's own error. The job already loaded is left alone                                            |        `1` |
+| Checking the plist | It's invalid                                                                                            | Prints which file. The old job is already unloaded and its plist replaced, so no daily job is left. Issue 34 fixes it    |        `1` |
+| Loading the job    | launchd refuses it                                                                                      | Prints which file, with no daily job left, as above                                                                      |        `1` |
+| Is it watching?    | The job isn't loaded                                                                                    | Warns, and says how to fix it                                                                                            |        `1` |
+| Is it watching?    | The last check failed, by its own record or launchd's, and none has succeeded since                     | Warns, and says to run a check                                                                                           |        `1` |
+| Is it watching?    | launchd's last run failed, and the success marker or `check.log` can't show when a check last succeeded | The same, as it can't tell that one has                                                                                  |        `1` |
+| Is it watching?    | The last success is over 3 days old, or there has been none since the plist was written that long ago   | Warns, with the date if there is one                                                                                     |        `1` |
+| Is it watching?    | The success marker is empty or isn't a number                                                           | Prints zsh's own error, and counts the job as working. Issue 31 checks it first                                          |        `0` |
+| Is it watching?    | The success marker can't be read                                                                        | Counts it as never having succeeded. It passes, with a note, only while the plist is under 3 days old. Tested 2026-12-28 | `0` or `1` |
 
 ### `lib/logging.zsh`
 
@@ -245,13 +249,13 @@ returns `1`, or `2` from `to_seconds`.
 
 ### `lib/releases.zsh`
 
-| Step               | Failure                                                                       | What happens                                                                                   | Returns |
-| :----------------- | :---------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------- | ------: |
-| Installed versions | Can't be read                                                                 | Stops before any lookup                                                                        |     `1` |
-| Release list       | Can't be fetched, isn't what's expected, or has no full release in the series | Prints whose, and leaves that product's versions as they were                                  |     `1` |
-| Cutoff             | `date` fails                                                                  | Uses a time before every release, so none is eligible                                          |     `0` |
-| Choosing a target  | zsh's `is-at-least` can't load                                                | Prints zsh's own error, and picks the eligible version even when it's older. Issue 32 fixes it |     `0` |
-| End of the series  | `date` can't read the day it ends                                             | Says the series is ending, years early. Issue 35 fixes it                                      |     `0` |
+| Step               | Failure                                                                       | What happens                                                                                     | Returns |
+| :----------------- | :---------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- | ------: |
+| Installed versions | Can't be read                                                                 | Stops before any lookup                                                                          |     `1` |
+| Release list       | Can't be fetched, isn't what's expected, or has no full release in the series | Prints whose, and leaves that product's versions as they were                                    |     `1` |
+| Cutoff             | `date` fails                                                                  | Uses a time before every release, so none is eligible                                            |     `0` |
+| Choosing a target  | zsh's `is-at-least` can't load                                                | Prints zsh's own error, and picks the eligible version even when it's older. Issue 32 fixes it   |     `0` |
+| End of the series  | `date` can't read the day it ends                                             | Warns that the series is ending, years early, which fails `auto` and `status`. Issue 35 fixes it |     `1` |
 
 ### `lib/reports.zsh`
 
@@ -260,14 +264,28 @@ returns `1`, or `2` from `to_seconds`.
 | Held release   | `date` can't read when it was published | Prints its own error, then the line with no day in it, and carries on  |     `0` |
 | Helper failure | The install's log is missing            | Prints how the install ended, then `tail`'s own error, and still fails |     `1` |
 
+### `lib/standing_problems.zsh`
+
+`auto` and `status` both run these.
+
+| Step               | Failure                                                              | What happens                                               | Returns |
+| :----------------- | :------------------------------------------------------------------- | :--------------------------------------------------------- | ------: |
+| Any one check      | Finds a problem                                                      | Prints it, and runs the rest, before anything is looked up |     `1` |
+| Module             | Missing, where the daily job was set up or an install never finished | Warns that Duo can't be approving `sudo`                   |     `1` |
+| Install marker     | An install didn't finish                                             | Warns to test `sudo`                                       |     `1` |
+| Install marker     | Another run holds the lock                                           | Prints that it's too soon to tell, after waiting a second  |     `0` |
+| Install marker     | The lock's file is missing or can't be opened                        | Counts as no other run, so it warns                        |     `1` |
+| Installed releases | One is no longer listed                                              | Warns, and names it                                        |     `1` |
+
 ### `lib/status.zsh`
 
-| Step                               | Failure                                                                 | What happens                                                              | Returns |
-| :--------------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------ | ------: |
-| Any one part                       | Fails: the module's versions, the releases, the daily job or the helper | Prints why, reports the rest, then fails                                  |     `1` |
-| Install marker                     | An install didn't finish                                                | Warns to test `sudo`, reports the rest, then fails                        |     `1` |
-| Module                             | Missing                                                                 | Prints that, and nothing else                                             |     `0` |
-| The job's state, and the log's end | launchd doesn't know the job, or there's no log                         | Leaves those lines out. The job not being loaded still fails it, as above |       — |
+| Step                               | Failure                                                           | What happens                                                              | Returns |
+| :--------------------------------- | :---------------------------------------------------------------- | :------------------------------------------------------------------------ | ------: |
+| Any one part                       | Fails: the module's versions, the releases, or a standing problem | Prints why, reports the rest, then fails                                  |     `1` |
+| Module                             | Missing, on a Mac that doesn't use Duo                            | Prints that, and nothing else                                             |     `0` |
+| Module                             | Missing anywhere else                                             | Warns, looks nothing up, reports the rest, then fails                     |     `1` |
+| Module                             | Its versions can't be read                                        | Prints why once, looks nothing up, reports the rest, then fails           |     `1` |
+| The job's state, and the log's end | launchd doesn't know the job, or there's no log                   | Leaves those lines out. The job not being loaded still fails it, as above |       — |
 
 ### `lib/terminal.zsh`
 
@@ -285,16 +303,16 @@ approval.
 
 ### `lib/update.zsh`
 
-| Step             | Failure                                                                                                     | What happens                                                                                          |                   Returns |
-| :--------------- | :---------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------- | ------------------------: |
-| Module           | Missing                                                                                                     | `auto` stops quietly, as that Mac doesn't use Duo. `build` and `rebuild` print to follow the playbook | `0` from `auto`, else `1` |
-| Daily job        | Isn't watching                                                                                              | `auto` warns, does everything else, then fails                                                        |                       `1` |
-| Release lookup   | Fails                                                                                                       | Stops before building                                                                                 |                       `1` |
-| Installing       | No terminal, something a build needs is missing, the helper isn't current, or Touch ID could pass the proof | Prints which, before taking the lock                                                                  |                       `1` |
-| Lock             | Another run holds it for 5 minutes                                                                          | Prints that, and builds nothing                                                                       |                       `1` |
-| After waiting    | The other run already installed the update                                                                  | Prints that, and builds nothing, unless `--reinstall` was given                                       |                       `0` |
-| After waiting    | The other run's install never finished                                                                      | Prints to run `status` and test `sudo`, and builds nothing                                            |                       `1` |
-| Build or install | Fails                                                                                                       | Stops there, and leaves the update-ready alert standing                                               |                       `1` |
+| Step             | Failure                                                                                                     | What happens                                                                                                                                                        |                               Returns |
+| :--------------- | :---------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------: |
+| Module           | Missing                                                                                                     | `auto` stops quietly on a Mac that doesn't use Duo, and anywhere else reports the standing problems, then fails. `build` and `rebuild` print to follow the playbook | `0` from `auto` with no Duo, else `1` |
+| Standing problem | There is one                                                                                                | `auto` warns, does everything else, then fails                                                                                                                      |                                   `1` |
+| Release lookup   | Fails                                                                                                       | Stops before building                                                                                                                                               |                                   `1` |
+| Installing       | No terminal, something a build needs is missing, the helper isn't current, or Touch ID could pass the proof | Prints which, before taking the lock                                                                                                                                |                                   `1` |
+| Lock             | Another run holds it for 5 minutes                                                                          | Prints that, and builds nothing                                                                                                                                     |                                   `1` |
+| After waiting    | The other run already installed the update                                                                  | Prints that, and builds nothing, unless `--reinstall` was given                                                                                                     |                                   `0` |
+| After waiting    | The other run's install never finished                                                                      | Prints to run `status` and test `sudo`, and builds nothing                                                                                                          |                                   `1` |
+| Build or install | Fails                                                                                                       | Stops there, and leaves the update-ready alert standing                                                                                                             |                                   `1` |
 
 ### `lib/verify.zsh`
 
