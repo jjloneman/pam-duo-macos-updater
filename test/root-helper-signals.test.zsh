@@ -37,6 +37,32 @@ test_before_swap() {
   return 0
 }
 
+# Tests a signal during either flush to disk, before the new module is live.
+test_during_flush() {
+  describe "pam-duo-macos-updater-root, interrupted as it flushes to disk"
+  test_case "ends with the old module live and no marker"
+
+  # Given - a signal during the first, before the marker
+  prepare_install
+  set_faults "sync 1 signal TERM"
+
+  # When/Then - the signal ends it, as 128 + 15. The staged copy is left behind,
+  # which issue 28 fixes, so it isn't checked.
+  install_new_module
+  expect_outcome 143 old old none
+
+  # Given - a signal during the second, after the marker
+  prepare_install
+  set_faults "sync 2 signal TERM"
+
+  # When/Then - it's restored, as after the swap
+  install_new_module
+  expect_outcome 4 old old none
+  expect_no_leftovers
+
+  return 0
+}
+
 # Tests a signal that arrives as the module is being put back.
 test_during_restore() {
   describe "pam-duo-macos-updater-root, interrupted during a restore"
@@ -134,6 +160,32 @@ test_failed_swap() {
   return 0
 }
 
+# Tests a power loss during either flush to disk, which a kill stands in for.
+test_killed_flush() {
+  describe "pam-duo-macos-updater-root, killed as it flushes to disk"
+  test_case "marks the swap only once the kept module is on disk"
+
+  # Given - a kill during the first flush
+  prepare_install
+  set_faults "sync 1 signal KILL"
+
+  # When/Then - there's no marker yet to restore an unflushed module by
+  install_new_module
+  expect_outcome 137 old old none
+
+  test_case "swaps only once the marker is on disk"
+
+  # Given - the same during the second
+  prepare_install
+  set_faults "sync 2 signal KILL"
+
+  # When/Then - the marker is there, and the old module is still live
+  install_new_module
+  expect_outcome 137 old old pending
+
+  return 0
+}
+
 # Tests signals that nothing traps during the wait.
 test_untrapped_signals() {
   describe "pam-duo-macos-updater-root, sent what it doesn't trap"
@@ -163,9 +215,11 @@ test_untrapped_signals() {
 
 run_module_tests "root helper signals" \
   test_before_swap \
+  test_during_flush \
   test_during_restore \
   test_during_swap \
   test_during_wait \
   test_failed_swap \
+  test_killed_flush \
   test_untrapped_signals
 exit "$?"

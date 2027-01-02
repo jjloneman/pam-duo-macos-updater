@@ -14,8 +14,10 @@ tags:
   - standing-problems
   - status
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-27T17:41:15Z" }
-verified: { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:00:14Z" }
+verified:
+  - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
 ---
 
 # What auto and status return for standing problems
@@ -156,11 +158,9 @@ Options that lost:
   - An unfinished install clears only through another install.
     [Issue 43](https://github.com/jjloneman/pam-duo-macos-updater/issues/43) may
     add a quicker way.
-- **Restarting the Mac hides an unfinished install without fixing it.** The
-  marker goes, and the unproven module stays in place with no warning. That was
-  tested on 2026-11-16, by deleting the marker in place of a restart, for
-  [issue 24](https://github.com/jjloneman/pam-duo-macos-updater/issues/24),
-  which makes the marker outlast a restart.
+- **Restarting the Mac neither fixes nor hides an unfinished install.** The
+  marker [outlasts a restart](two-approvals.md#a-restart-during-the-proof), so
+  both commands keep reporting it.
 - **A first setup fails `auto` for a while,** between setting up the daily job
   and adding the module. So does removing the module but not the job. This
   follows from the design too.

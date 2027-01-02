@@ -188,7 +188,12 @@ typeset -gr SUDO_LOCAL_CONFIG_FILE="/etc/pam.d/sudo_local"
 typeset -gri SWAP_WAIT_SECONDS=30
 
 # Root-only marker that a swap is under way; anyone can see it.
-typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"
+#
+# - It's beside the module, as macOS empties /var/run when it restarts, and a
+#   lost marker would hide a module that was never proven.
+#
+# Order: it's built from PAM_MODULE_PATH.
+typeset -gr SWAPPED_FLAG="${PAM_MODULE_PATH}.swapped"
 
 # The ntfy topic, one line. Required: without it, alerts would silently go
 # nowhere.

@@ -97,7 +97,6 @@ test_copy_guard() {
 test_function_arguments() {
   local step_function
   local -A expected_statuses=(
-    are_arguments_valid 1
     stage_module 1
     swap_and_prove 2
     swap_in 1

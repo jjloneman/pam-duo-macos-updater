@@ -28,10 +28,38 @@ tests: root-helper
 
 name: helper marks the swap as pending first
 file: libexec/pam-duo-macos-updater-root
-in: stage_module
+in: move_into_place
 find: print -r -- pending > "${SWAPPED_FLAG}"
 with: true
 tests: root-helper
+
+name: helper flushes the kept module before the marker
+file: libexec/pam-duo-macos-updater-root
+in: stage_module
+find: ! sync
+with: false
+tests: root-helper
+
+name: helper flushes a restore before the next backup
+file: libexec/pam-duo-macos-updater-root
+in: restore_previous
+find: sync
+with: true
+tests: root-helper
+
+name: helper flushes the marker before the swap
+file: libexec/pam-duo-macos-updater-root
+in: move_into_place
+find: ! sync
+with: false
+tests: root-helper
+
+name: helper keeps its marker where a restart leaves it
+file: libexec/pam-duo-macos-updater-root
+in: SWAPPED_FLAG
+find: ${PAM_MODULE_PATH}.swapped
+with: /var/run/pam-duo-macos-updater-swapped
+tests: paths
 
 name: helper restores after a signal
 file: libexec/pam-duo-macos-updater-root
@@ -57,8 +85,8 @@ tests: root-helper
 name: helper restores after an unfinished install
 file: libexec/pam-duo-macos-updater-root
 in: finish_earlier_install
-find: ! restore_previous
-with: false
+find: restore_previous
+with: true
 tests: root-helper
 
 name: helper refuses a config others can read

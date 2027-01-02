@@ -14,7 +14,7 @@
 typeset -gri ANSWER_TIMEOUT_TENTHS=300
 
 # The helper's tools that a stand-in plays.
-typeset -gra PLAYED_TOOLS=(cp install mv rm shasum sleep stat touch)
+typeset -gra PLAYED_TOOLS=(cp install mv rm shasum sleep stat sync touch)
 
 # Writes a stand-in for each of the helper's tools.
 #
@@ -138,8 +138,8 @@ run_second_helper() {
 
 # Runs the real tool, changed only where the real one would need root.
 #
-# - `sleep` is the exception. It returns at once, so the helper's wait is
-#   counted in calls and takes no time.
+# - `sleep` and `sync` are the exceptions, and return at once. The helper's wait
+#   is counted in calls and takes no time, and no test flushes this Mac's disks.
 run_tool() {
   local stat_text tool="${1}"
 
@@ -155,7 +155,7 @@ run_tool() {
 
       command install -m 755 "${@[7,-1]}"
       ;;
-    sleep)
+    sleep | sync)
       return 0
       ;;
     stat)

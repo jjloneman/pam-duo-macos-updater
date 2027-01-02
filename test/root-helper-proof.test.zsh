@@ -26,6 +26,26 @@ leave_unfinished_install() {
   return 0
 }
 
+# Tests that a restore is on disk before the next install changes the backup.
+test_flushed_restore() {
+  describe "pam-duo-macos-updater-root, after restoring an earlier install"
+  test_case "flushes that before it overwrites the backup"
+
+  # Given - a power loss as it keeps the module, which a kill stands in for
+  prepare_install
+  leave_unfinished_install
+  set_faults "cp 2 signal KILL"
+
+  # When - installing
+  install_new_module
+
+  # Then - the restore was flushed by then
+  expect_outcome 137 old old none
+  expect_equal "flushes" "1" "$(grep -c '' "${SANDBOX}/calls-sync")"
+
+  return 0
+}
+
 # Tests a proof that arrives, and one that doesn't.
 test_proof() {
   describe "pam-duo-macos-updater-root, waiting for the proof"
@@ -56,6 +76,34 @@ test_proof() {
   expect_no_leftovers
   expect_equal "output" "restored the previous module" "${HELPER_OUTPUT}"
   expect_equal "waits" $'1\n1\n1' "$(read_or_none "${SANDBOX}/calls-sleep")"
+
+  return 0
+}
+
+# Tests a Mac that restarts while an install waits for its proof.
+test_restart() {
+  describe "pam-duo-macos-updater-root, after a restart during the proof"
+  test_case "still restores the proven module, and keeps it as the backup"
+
+  # Given - an install killed as it waits
+  prepare_install
+  set_faults "sleep 1 signal KILL"
+  install_new_module
+  expect_outcome 137 new old run.1
+
+  # And - a restart, then another module
+  empty_run_folder
+  set_faults
+  print -r -- "newer" > "${SANDBOX}/new.so"
+
+  # When - installing that one, with no approval
+  install_new_module
+
+  # Then - the unproven module is gone from both places
+  expect_outcome 3 old old none
+  expect_no_leftovers
+  expect_contains "output" "an earlier install didn't finish; restoring first" \
+    "${HELPER_OUTPUT}"
 
   return 0
 }
@@ -205,7 +253,9 @@ test_unfinished_restore() {
 }
 
 run_module_tests "root helper proof" \
+  test_flushed_restore \
   test_proof \
+  test_restart \
   test_restore_failures \
   test_run_id \
   test_run_id_restore \
