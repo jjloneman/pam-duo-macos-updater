@@ -137,8 +137,9 @@ duo_unix 2.4.0 is held by the 5-day moratorium until 2026-12-27." \
 test_helper_failure() {
   local helper_status log_tail words
   local log_file="${SANDBOX}/install.log"
+  local refused="the install was refused, so the new module wasn't installed"
   local -A words_by_status=(
-    2 "the install was refused, so nothing changed; see ${log_file}"
+    2 "${refused}; see ${log_file}"
     3 "no Duo approval arrived, so the old module was restored"
     4 "the install was interrupted, so the old module was restored"
     5 "RESTORE FAILED: test sudo now, and see the playbook; log: ${log_file}"

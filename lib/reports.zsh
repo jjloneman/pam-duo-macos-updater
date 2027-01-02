@@ -54,7 +54,8 @@ report_helper_failure() {
 
   case "${helper_status}" in
     2)
-      fail "the install was refused, so nothing changed; see ${log_file}"
+      fail "the install was refused, so the new module wasn't installed;" \
+        "see ${log_file}"
       ;;
     3)
       fail "no Duo approval arrived, so the old module was restored"

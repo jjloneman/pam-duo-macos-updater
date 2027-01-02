@@ -13,10 +13,11 @@ tags:
   - parser
   - typo
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-28T16:19:40Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-26T09:33:59Z" }
   - { by: "human:jjloneman", at: "2026-12-28T17:52:37Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 sources:
   - id: duo-unix-docs
     resource: https://duo.com/docs/duounix
@@ -143,11 +144,9 @@ The helper's function itself was compared with Duo's parser (Tested 2026-12-28).
 - **An install may be refused until the line is moved.** A config that sets
   anything but those three above `failmode` has to have the line moved up, by
   its owner, as root.
-- **A refused config also holds up a restore.** If an earlier install never
-  finished, its unproven module stays live until the config passes (Tested
-  2026-12-28).
-  [Issue 27](https://github.com/jjloneman/pam-duo-macos-updater/issues/27) is to
-  restore first.
+- **A refused config doesn't hold up a restore.** If an earlier install never
+  finished, the helper puts the proven module back before it checks the config
+  (Tested 2027-01-02, in a sandbox).
 - **A typo below the line is still accepted.** Duo then fails closed (Tested
   2026-12-25), and `sudo` asks for the password (Inferred 2026-12-25 from the
   PAM line being `sufficient`).

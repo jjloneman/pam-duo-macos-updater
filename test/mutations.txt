@@ -89,16 +89,37 @@ find: restore_previous
 with: true
 tests: root-helper
 
+name: helper restores before anything unsafe can refuse
+file: libexec/pam-duo-macos-updater-root
+in: main
+find: ! hold_lock_as_root
+with: ! hold_lock_as_root || ! is_safe_to_swap
+tests: root-helper
+
+name: helper removes a staged module it refuses
+file: libexec/pam-duo-macos-updater-root
+in: swap_and_prove
+find: rm -f "${PAM_MODULE_PATH}.new"
+with: true
+tests: root-helper
+
+name: helper removes a staged module it can't swap in
+file: libexec/pam-duo-macos-updater-root
+in: swap_in
+find: "${PAM_MODULE_PATH}.new" "${SWAPPED_FLAG}"
+with: "${SWAPPED_FLAG}"
+tests: root-helper
+
 name: helper refuses a config others can read
 file: libexec/pam-duo-macos-updater-root
-in: is_config_safe
+in: is_safe_to_swap
 find: != root:wheel:600
 with: == none
 tests: root-helper
 
 name: helper refuses an OpenSSL folder others can write to
 file: libexec/pam-duo-macos-updater-root
-in: is_config_safe
+in: is_safe_to_swap
 find: != root:755
 with: == none
 tests: root-helper

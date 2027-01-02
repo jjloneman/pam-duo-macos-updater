@@ -14,11 +14,12 @@ tags:
   - standing-problems
   - status
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T12:04:27Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:47:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
   - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 ---
 
 # What auto and status return for standing problems
@@ -176,7 +177,8 @@ Claims here are Tested 2027-01-02 in a sandbox, unless marked otherwise.
   as failed until they are (Inferred 2026-12-27, from the code):
   - A pulled release clears only when a newer one is installed, which may still
     be in its 7-day wait.
-  - An unfinished install clears only through another install.
+  - An unfinished install clears only through another install, though one the
+    helper then refuses is enough.
     [Issue 43](https://github.com/jjloneman/pam-duo-macos-updater/issues/43) may
     add a quicker way.
 - **Restarting the Mac neither fixes nor hides an unfinished install.** The

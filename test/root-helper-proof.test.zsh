@@ -17,15 +17,6 @@ source "${0:A:h}/replace_line_helpers.zsh"
 source "${0:A:h}/root_helper_helpers.zsh"
 source "${0:A:h}/tool_helpers.zsh"
 
-# Leaves the sandbox as an install that never finished would.
-leave_unfinished_install() {
-  print -r -- "unproven" > "${PAM_MODULE_PATH}"
-  print -r -- "old" > "${PAM_MODULE_PATH}.previous"
-  print -r -- "run.0" > "${SWAPPED_FLAG}"
-
-  return 0
-}
-
 # Tests that a restore is on disk before the next install changes the backup.
 test_flushed_restore() {
   describe "pam-duo-macos-updater-root, after restoring an earlier install"

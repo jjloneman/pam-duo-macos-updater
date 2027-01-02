@@ -14,10 +14,11 @@ tags:
   - sudo
   - tampering
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 ---
 
 # Why the helper is root-owned
@@ -42,7 +43,7 @@ This is the plan for the code arriving in issues 2 and 3.
 - **If the copies differ, it stops:** an install refuses to run and the daily
   check alerts, because a difference is either a change waiting for review or
   tampering.
-- **It refuses rather than guesses.** Before changing anything, it stops if:
+- **It refuses rather than guesses.** Before swapping in a module, it stops if:
   - `failmode` isn't `secure`;
   - the Duo config isn't `root:wheel` with mode 600;
   - Duo isn't turned on;

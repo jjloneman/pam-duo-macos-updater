@@ -9,8 +9,9 @@ hash -r
 # Proves the root-owned helper refuses anything unsafe, says why, and changes
 # nothing live when it does.
 #
-# - test/helper-config.test.zsh covers each Duo config it refuses, and
-#   test/root-helper-arguments.test.zsh its arguments.
+# - test/helper-config.test.zsh covers each Duo config it refuses,
+#   test/root-helper-arguments.test.zsh its arguments, and
+#   test/root-helper-leftover.test.zsh a refusal after an unfinished install.
 
 typeset -gr REPO_ROOT="${0:A:h:h}"
 
@@ -89,9 +90,10 @@ test_flush_failures() {
     prepare_install
     set_faults "sync ${flush_call} fail"
 
-    # When/Then - the staged copy is left behind until issue 27
+    # When/Then - it stops there, and removes the staged copy
     install_new_module
     expect_outcome 2 old old none
+    expect_no_leftovers
     expect_contains "reason for flush ${flush_call}" "sync: failing" \
       "${HELPER_OUTPUT}"
   done
@@ -201,10 +203,9 @@ test_staging() {
   prepare_install
   set_faults "cp 1 fail"
 
-  # When/Then - it stops there. The staged copy is left behind, which issue 27
-  # fixes, so it isn't checked.
+  # When/Then - it's refused
   install_new_module
-  expect_outcome 2 old none none
+  expect_refused "cp: failing"
 
   return 0
 }
@@ -260,9 +261,10 @@ test_swap_failures() {
   prepare_install
   set_faults "cp 1 lock ${SWAPPED_FLAG}"
 
-  # When/Then - it stops there, with the staged copy left behind until issue 27
+  # When/Then - it stops there, and removes the staged copy
   install_new_module
   expect_outcome 2 old old none
+  expect_no_leftovers
   expect_contains "reason" "permission denied" "${HELPER_OUTPUT}"
 
   test_case "clears its marker when it can't move the module"
@@ -271,9 +273,10 @@ test_swap_failures() {
   prepare_install
   set_faults "mv 1 fail"
 
-  # When/Then - it stops there, with the staged copy left behind until issue 27
+  # When/Then - it stops there, and removes the staged copy
   install_new_module
   expect_outcome 2 old old none
+  expect_no_leftovers
   expect_contains "reason" "couldn't swap in the new module" \
     "${HELPER_OUTPUT}"
 

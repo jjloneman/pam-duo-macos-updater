@@ -13,12 +13,8 @@ unset GREP_OPTIONS
 # real Duo approval proves that sudo still works with the new one.
 #
 # - pam-duo-macos-updater runs this with sudo, from a root-owned copy at
-#   /usr/local/libexec/pam-duo-macos-updater-root, not from this file.
-#
-#   - This user can edit this file, so root must never run it directly.
-#
-#   - `pam-duo-macos-updater install-helper` shows any changes, then installs
-#     the copy.
+#   /usr/local/libexec/pam-duo-macos-updater-root. This user can edit this
+#   file, so root must never run it; `install-helper` puts the copy there.
 #
 # - It stays running until the proof arrives, so sudo being broken can't stop
 #   the restore: this process already has root.
@@ -48,7 +44,7 @@ typeset -gr DUO_CONFIG="/etc/duo/pam_duo.conf"
 # Proven, and the new module is in place.
 typeset -gri EXIT_PROVEN=0
 
-# Refused, and nothing changed.
+# Refused, and the new module isn't live.
 typeset -gri EXIT_REFUSED=2
 
 # The restore failed, so an unproven module may be live.
@@ -120,32 +116,25 @@ finish_earlier_install() {
   return $?
 }
 
-# Succeeds only if the Duo config can't fail open, printing why otherwise.
-is_config_safe() {
-  # stat prints the owner, group, and mode; anything else exposes the secret.
-  if [[ "$(stat -f '%Su:%Sg:%Lp' "${DUO_CONFIG}")" != root:wheel:600 ]]; then
-    print -r -u2 -- "${DUO_CONFIG} must be root:wheel mode 600"
+# Takes the lock as root, printing why if it can't.
+hold_lock_as_root() {
+  # The lock stays held until this process exits, though the name is local.
+  local lock_descriptor
+
+  if ((EUID != 0)); then
+    print -r -u2 -- "not running as root"
 
     return 1
   fi
 
-  if ! is_failmode_secure; then
+  # zsystem only opens an existing file, so make sure there is one.
+  if ! touch "${LOCK_FILE}"; then
     return 1
   fi
 
-  # OpenSSL's config would come from here, so only root may write there.
-  if [[ -e "${OPENSSL_DIRECTORY}" &&
-    "$(stat -f '%Su:%Lp' "${OPENSSL_DIRECTORY}")" != root:755 ]]; then
-    print -r -u2 -- "${OPENSSL_DIRECTORY} must be owned by root, mode 755"
-
-    return 1
-  fi
-
-  # A module that isn't turned on couldn't be proven by sudo; a commented-out
-  # line doesn't count, and -F treats the path as plain text.
-  if ! grep -v '^[[:space:]]*#' "${PAM_CONFIG}" \
-    | grep -F "${PAM_MODULE_PATH}" > /dev/null; then
-    print -r -u2 -- "Duo isn't turned on in ${PAM_CONFIG}"
+  # An earlier install may still be waiting, and two would undo each other.
+  if ! zsystem flock -t 0 -f lock_descriptor "${LOCK_FILE}" 2> /dev/null; then
+    print -r -u2 -- "another install is still waiting; try again in 3 minutes"
 
     return 1
   fi
@@ -191,6 +180,47 @@ is_failmode_secure() {
   return 0
 }
 
+# Succeeds only if there's a module to update and its config can't fail open,
+# printing why otherwise.
+is_safe_to_swap() {
+  # stat prints the owner, group, and mode; anything else exposes the secret.
+  if [[ "$(stat -f '%Su:%Sg:%Lp' "${DUO_CONFIG}")" != root:wheel:600 ]]; then
+    print -r -u2 -- "${DUO_CONFIG} must be root:wheel mode 600"
+
+    return 1
+  fi
+
+  if ! is_failmode_secure; then
+    return 1
+  fi
+
+  # OpenSSL's config would come from here, so only root may write there.
+  if [[ -e "${OPENSSL_DIRECTORY}" &&
+    "$(stat -f '%Su:%Lp' "${OPENSSL_DIRECTORY}")" != root:755 ]]; then
+    print -r -u2 -- "${OPENSSL_DIRECTORY} must be owned by root, mode 755"
+
+    return 1
+  fi
+
+  # A module that isn't turned on couldn't be proven by sudo; a commented-out
+  # line doesn't count, and -F treats the path as plain text.
+  if ! grep -v '^[[:space:]]*#' "${PAM_CONFIG}" \
+    | grep -F "${PAM_MODULE_PATH}" > /dev/null; then
+    print -r -u2 -- "Duo isn't turned on in ${PAM_CONFIG}"
+
+    return 1
+  fi
+
+  # This is only for updating a module, so there must be one to restore.
+  if [[ ! -e "${PAM_MODULE_PATH}" ]]; then
+    print -r -u2 -- "${PAM_MODULE_PATH} is missing; see the playbook"
+
+    return 1
+  fi
+
+  return 0
+}
+
 # Marks the swap as pending, then moves the staged module into place.
 #
 # - The flush puts the marker on disk first, so a power loss is unlikely to
@@ -208,43 +238,6 @@ move_into_place() {
   mv -f "${PAM_MODULE_PATH}.new" "${PAM_MODULE_PATH}"
 
   return $?
-}
-
-# Takes the lock and refuses anything unsafe, printing why.
-prepare_to_swap() {
-  # The lock stays held until this process exits, though the name is local.
-  local lock_descriptor
-
-  if ((EUID != 0)); then
-    print -r -u2 -- "not running as root"
-
-    return 1
-  fi
-
-  # zsystem only opens an existing file, so make sure there is one.
-  if ! touch "${LOCK_FILE}"; then
-    return 1
-  fi
-
-  # An earlier install may still be waiting, and two would undo each other.
-  if ! zsystem flock -t 0 -f lock_descriptor "${LOCK_FILE}" 2> /dev/null; then
-    print -r -u2 -- "another install is still waiting; try again in 3 minutes"
-
-    return 1
-  fi
-
-  if ! is_config_safe; then
-    return 1
-  fi
-
-  # This is only for updating a module, so there must be one to restore.
-  if [[ ! -e "${PAM_MODULE_PATH}" ]]; then
-    print -r -u2 -- "${PAM_MODULE_PATH} is missing; see the playbook"
-
-    return 1
-  fi
-
-  return 0
 }
 
 # Says that putting back the last proven module failed, and what to do.
@@ -314,7 +307,6 @@ stage_module() {
   actual_checksum="$(shasum -a 256 "${PAM_MODULE_PATH}.new" | cut -d ' ' -f 1)"
 
   if [[ "${actual_checksum}" != "${expected_checksum}" ]]; then
-    rm -f "${PAM_MODULE_PATH}.new"
     print -r -u2 -- "${source_module} changed since it was verified"
 
     return 1
@@ -343,18 +335,16 @@ swap_and_prove() {
 
   local source_module="${1}" expected_checksum="${2}" run_id="${3}"
 
-  if ! prepare_to_swap; then
+  if ! is_safe_to_swap; then
     return "${EXIT_REFUSED}"
-  fi
-
-  if ! finish_earlier_install; then
-    return "${EXIT_RESTORE_FAILED}"
   fi
 
   # Clear any proof left by an approval that came after a timeout.
   rm -f "${CONFIRMED_FLAG}"
 
   if ! stage_module "${source_module}" "${expected_checksum}"; then
+    rm -f "${PAM_MODULE_PATH}.new"
+
     return "${EXIT_REFUSED}"
   fi
 
@@ -388,7 +378,7 @@ swap_in() {
 
   if ! move_into_place; then
     trap - HUP INT TERM
-    rm -f "${SWAPPED_FLAG}"
+    rm -f "${PAM_MODULE_PATH}.new" "${SWAPPED_FLAG}"
     print -r -u2 -- "couldn't swap in the new module"
 
     return 1
@@ -439,6 +429,16 @@ main() {
     print -r -u2 -- "${USAGE}"
 
     return "${EXIT_REFUSED}"
+  fi
+
+  if ! hold_lock_as_root; then
+    return "${EXIT_REFUSED}"
+  fi
+
+  # Restore before reading anything that could refuse, or an unrelated problem
+  # would keep an unproven module live.
+  if ! finish_earlier_install; then
+    return "${EXIT_RESTORE_FAILED}"
   fi
 
   swap_and_prove "${1}" "${2}" "${3}"

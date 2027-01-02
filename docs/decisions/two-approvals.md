@@ -14,12 +14,13 @@ tags:
   - touch-id
   - unattended
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:10:28Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
   - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 sources:
   - id: apple-pam-modules
     resource: https://github.com/apple-oss-distributions/pam_modules/tree/pam_modules-217.0.1
@@ -62,13 +63,13 @@ into modules.
 
 Helper exit codes:
 
-| Code | Meaning                       |
-| ---: | :---------------------------- |
-|    0 | Proven                        |
-|    2 | Refused, with nothing changed |
-|    3 | Restored after no approval    |
-|    4 | Restored after a signal       |
-|    5 | The restore itself failed     |
+| Code | Meaning                    |
+| ---: | :------------------------- |
+|    0 | Proven                     |
+|    2 | Refused, and not installed |
+|    3 | Restored after no approval |
+|    4 | Restored after a signal    |
+|    5 | The restore itself failed  |
 
 - **It never runs unattended:** an install needs a terminal and a person each
   time.
@@ -185,15 +186,21 @@ that it didn't.
   overwrites the backup with the live module before swapping.
 - **Leftover state is handled first:** if an earlier install left its marker,
   the proven module is restored before the new one is staged, so an unproven one
-  can't become the backup. The helper's safety checks come first, and a refusal
-  there restores nothing (Inferred 2026-12-27, from the code).
+  can't become the backup.
+  - **Nothing that reads the disk may refuse before that restore.** Otherwise an
+    unrelated problem, such as a bad Duo config, keeps an unproven module live.
+    The helper used to check the config first, and did that (Tested 2026-12-28).
+    Now only its arguments, root and the lock come first (Tested 2027-01-02, in
+    a sandbox).
+    [Issue 27](https://github.com/jjloneman/pam-duo-macos-updater/issues/27) has
+    the details.
   - **A restart doesn't change that,** as
     [the marker outlasts one](#a-restart-during-the-proof).
 - **A forced kill or a power loss can skip the restore.** A leftover marker then
   raises an alert, after a restart too.
 - **A repair by hand has to remove the marker,** as a restart no longer does.
   Until it's gone the alerts go on, and the next install puts the backup over
-  the repaired module.
+  the repaired module, even if it's then refused.
 - **Before macOS 26, Touch ID for `sudo` has to be commented out for an
   install,** and can go back once it's done.
 - **Other modules that need no typing are a known gap,** such as `pam_u2f` or

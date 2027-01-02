@@ -109,6 +109,15 @@ install_new_module() {
   return "$?"
 }
 
+# Leaves the sandbox as an install that never finished would.
+leave_unfinished_install() {
+  print -r -- "unproven" > "${PAM_MODULE_PATH}"
+  print -r -- "old" > "${PAM_MODULE_PATH}.previous"
+  print -r -- "run.0" > "${SWAPPED_FLAG}"
+
+  return 0
+}
+
 # Copies the helper into a folder of the sandbox, changed to use the sandbox.
 #
 # - It takes the folder, then pairs of further lines to replace.
