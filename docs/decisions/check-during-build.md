@@ -13,10 +13,11 @@ tags:
   - lock
   - race-condition
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-27T18:23:55Z" }
   - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
 sources:
   - id: sudoers-manual
     resource: man:sudoers
@@ -126,10 +127,13 @@ code, with stand-ins for the release lookup, the alert's send and the update.
 ## What it doesn't cover
 
 - **A script that's killed while its helper carries on.** That frees the lock,
-  so a check can say the install didn't finish while the helper is still working
-  (Inferred 2026-12-27).
+  so a check, `auto` or `status` can say the install didn't finish while the
+  helper is still working (Inferred 2026-12-27, and 2027-01-02 for the last
+  two).
 - **Another account's update.** The lock is in the user's home folder, while the
-  module is shared by the whole Mac (Inferred 2026-12-27).
+  module is shared by the whole Mac (Inferred 2026-12-27). So another account's
+  install that's still running looks like one that never finished (Inferred
+  2027-01-02).
 - **A real update or launchd job.** Neither was part of the tests, the ones in
   `test/` included (2027-01-01).
 

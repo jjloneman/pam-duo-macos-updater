@@ -46,6 +46,13 @@ install_module() {
   return "$?"
 }
 
+# Stands in for `lib/standing_problems.zsh`.
+is_duo_expected() {
+  succeeds is_duo_expected
+
+  return "$?"
+}
+
 # Stands in for `lib/helper.zsh`.
 is_helper_current() {
   print_step is_helper_current
@@ -125,6 +132,13 @@ report_held_releases() {
   return 0
 }
 
+# Stands in for `lib/standing_problems.zsh`.
+report_local_problems() {
+  print_step report_local_problems
+
+  return "$?"
+}
+
 # Stands in for the script's own lock, printing how long it would wait.
 #
 # - A test can set OTHER_RUN to `installs`, for another run that installs the
@@ -141,16 +155,9 @@ take_lock() {
   return "$?"
 }
 
-# Stands in for `lib/releases.zsh`.
-warn_if_series_ending() {
-  print -r -- "series checked"
-
-  return 0
-}
-
-# Stands in for `lib/launchd.zsh`.
-warn_if_unmonitored() {
-  print_step warn_if_unmonitored
+# Stands in for `lib/standing_problems.zsh`.
+warn_if_release_removed() {
+  print_step warn_if_release_removed
 
   return "$?"
 }

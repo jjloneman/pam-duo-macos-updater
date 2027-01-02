@@ -24,8 +24,11 @@ expect_sent() {
   return 0
 }
 
-# Writes the copy's stand-in curl and brew, and a refusal of each tool that
-# could reach root, launchd or a real build.
+# Writes the copy's stand-in curl, brew and launchctl, and a refusal of each
+# tool that could reach root or a real build.
+#
+# - launchctl only says how the job is, from `job-state`, and refuses anything
+#   that would change one.
 #
 # - The refusal of make covers only a direct call. A build step runs with
 #   CLEAN_PATH, so there the fake tarball, which can't be unpacked, is what
@@ -52,6 +55,13 @@ make_script_tools() {
   for refused_tool in launchctl make sudo; do
     {
       print -r -- '#!/bin/zsh -f'
+
+      if [[ ${refused_tool} == launchctl ]]; then
+        print -r -- "if [[ \${1} == print ]]; then"
+        print -r -- "  exec /bin/cat ${(qq)SANDBOX}/job-state"
+        print -r -- "fi"
+      fi
+
       print -r -- "print -r -- ${refused_tool} >> ${(qq)SANDBOX}/misuse"
       print -r -- 'exit 97'
     } > "${SANDBOX}/tools/${refused_tool}"
@@ -131,6 +141,8 @@ prepare_script() {
 
   print -rl -- "OpenSSL 3.5.9 29 Sep 2026" "3.5.9" "pam_duo/2.3.0" \
     > "${PAM_MODULE_PATH}"
+  print -rl -- $'\tstate = not running' $'\tlast exit code = 0' \
+    > "${SANDBOX}/job-state"
   print -r -- "not a tarball" > "${SANDBOX}/tarball"
   tarball_sum="$(shasum -a 256 "${SANDBOX}/tarball")"
   print -r -- "${tarball_sum%% *}" > "${SANDBOX}/tarball-sum"

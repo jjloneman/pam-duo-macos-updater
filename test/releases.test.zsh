@@ -9,7 +9,8 @@ hash -r
 # Proves the newest release allowed is found, never an odd one, and that a list
 # that can't be read is a failure.
 #
-# - test/release-targets.test.zsh has what's chosen from them.
+# - test/release-targets.test.zsh has what's chosen from them, and
+#   test/series-ending.test.zsh the end of OpenSSL's support.
 
 typeset -gr LIB_DIR="${0:A:h:h}/lib"
 
@@ -185,44 +186,6 @@ test_release_state() {
   return 0
 }
 
-# Tests the warning before OpenSSL's series ends.
-test_series_ending() {
-  local -i ends_at
-
-  describe "is_series_ending and warn_if_series_ending"
-
-  # The end is midnight on 2031-05-09, but `date -j -f %F` fills in the time of
-  # day it runs at, so the edge is only tested to within a day.
-  ends_at="$(command date -j -f "%F %T" "${OPENSSL_SUPPORT_ENDS} 00:00:00" +%s)"
-
-  test_case "says nothing until 90 days before"
-
-  # Given - a day more than that to go
-  typeset -gi FAKE_NOW=$((ends_at - 91 * DAY_SECONDS))
-
-  # When - checking
-  call warn_if_series_ending
-
-  # Then - it's quiet
-  expect_equal "status" "0" "${CALL_STATUS}"
-  expect_equal "output" "" "${CALL_OUTPUT}"
-
-  test_case "warns from then on"
-
-  # Given - a day less than that to go
-  typeset -gi FAKE_NOW=$((ends_at - 89 * DAY_SECONDS))
-
-  # When - checking
-  call warn_if_series_ending
-
-  # Then - it names the series and the day, without failing
-  expect_equal "status" "0" "${CALL_STATUS}"
-  expect_contains "output" "OpenSSL 4.2 support ends 2031-05-09" \
-    "${CALL_OUTPUT}"
-
-  return 0
-}
-
 # Tests answers from GitHub that aren't a list of releases.
 test_unusable_answers() {
   describe "load_release_state, given something other than a list"
@@ -282,6 +245,5 @@ run_module_tests "releases" \
   test_failed_lookup \
   test_installed_versions \
   test_release_state \
-  test_series_ending \
   test_unusable_answers
 exit "$?"

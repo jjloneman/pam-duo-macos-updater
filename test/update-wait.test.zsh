@@ -64,6 +64,29 @@ Nothing left to do: another run installed OpenSSL 3.5.10, duo_unix 2.3.0." \
   return 0
 }
 
+# Tests that `update` keeps its other warnings.
+test_standing_problem() {
+  local OTHER_RUN=installs
+
+  describe "update_if_ready, when another run installed it first"
+  test_case "succeeds, unless something was already wrong"
+
+  # Given - a module
+  : > "${PAM_MODULE_PATH}"
+
+  # When/Then - nothing was
+  call update_if_ready
+  expect_equal "fine" "0" "${CALL_STATUS}"
+
+  # When/Then - something was
+  typeset -ga FAILING=(report_local_problems)
+  call update_if_ready
+  expect_equal "problem" "1" "${CALL_STATUS}"
+  expect_contains "problem's output" "Nothing left to do" "${CALL_OUTPUT}"
+
+  return 0
+}
+
 # Tests an update the other run didn't finish.
 test_unfinished_install() {
   local OTHER_RUN=installs
@@ -88,31 +111,8 @@ but didn't finish: run pam-duo-macos-updater status, then test sudo" \
   return 0
 }
 
-# Tests that `update` keeps its other warnings.
-test_unmonitored_update() {
-  local OTHER_RUN=installs
-
-  describe "update_if_ready, when another run installed it first"
-  test_case "succeeds, unless the daily job isn't watching"
-
-  # Given - a module
-  : > "${PAM_MODULE_PATH}"
-
-  # When/Then - the job is fine
-  call update_if_ready
-  expect_equal "watched" "0" "${CALL_STATUS}"
-
-  # When/Then - the job isn't
-  typeset -ga FAILING=(warn_if_unmonitored)
-  call update_if_ready
-  expect_equal "unwatched" "1" "${CALL_STATUS}"
-  expect_contains "unwatched's output" "Nothing left to do" "${CALL_OUTPUT}"
-
-  return 0
-}
-
 run_module_tests "update wait" \
   test_nothing_left \
-  test_unfinished_install \
-  test_unmonitored_update
+  test_standing_problem \
+  test_unfinished_install
 exit "$?"

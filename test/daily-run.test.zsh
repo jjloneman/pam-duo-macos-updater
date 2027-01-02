@@ -64,7 +64,7 @@ take_lock() {
 # Tests a check that fails.
 test_failure() {
   describe "run_daily_check, when the check fails"
-  test_case "alerts with the reason, and records no success"
+  test_case "alerts with the reason, and records the failure, not a success"
 
   # Given - a check that fails, and the time of an earlier success
   typeset -ga FAILING=(check_versions)
@@ -81,6 +81,8 @@ checking
 pam-duo-macos-updater: no module
 alert check-failed, every 50: Daily check failed: no module" "${CALL_OUTPUT}"
   expect_equal "marker" "5" "$(< "${STATE_DIR}/last-check-success")"
+  expect_equal "state" "last-check-failure last-check-success" \
+    "$(print -r -- "${STATE_DIR}"/*(N:t))"
 
   return 0
 }
@@ -114,8 +116,8 @@ test_success() {
   describe "run_daily_check"
   test_case "records when it worked, and forgets an earlier failure"
 
-  # Given - a failure alert still standing
-  touch -- "${STATE_DIR}/alerted-check-failed"
+  # Given - a failure on record, with its alert still standing
+  touch -- "${STATE_DIR}"/{alerted-check-failed,last-check-failure}
 
   # When - running it
   call run_daily_check

@@ -14,12 +14,13 @@ tags:
   - testing
   - zsh
 status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T20:31:58Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
   - { by: "human:jjloneman", at: "2026-12-28T18:52:25Z" }
   - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
 ---
 
 # Fixes found in review
@@ -187,13 +188,13 @@ sometimes passed a test file that had printed a scope warning.
 Replacing the harness showed tests and guards that could pass without checking
 anything.
 
-| What failed                                                                                                                                                | What prevents it now                                                                                                                              |
-| :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Eight stand-in settings in `test/module_helpers.zsh` held the real values, so a module that wrote one out instead of reading its setting would have passed | Each differs from the real one, and `test/paths.test.zsh` fails, by name, on any that matches                                                     |
-| A test function moved in its file was left out of the list at the end, so it never ran and the file still passed                                           | `run_module_tests` fails when the file defines a `test_*` function it wasn't given. Taking one out of a list failed that file (tested 2026-12-30) |
-| A test file that hung would have held up the whole run with no message                                                                                     | The runner stops each file at a time limit and names it, which `test/runner-options.test.zsh` checks                                              |
-| The check that the helper's copy names no real path saw only double-quoted ones                                                                            | It sees a path however it's quoted, and `test/root-helper-arguments.test.zsh` adds one of each kind                                               |
-| The whole-script tests' copy of the script could have run the real `sudo` or `launchctl`                                                                   | `test/whole_script_helpers.zsh` puts refusals of both first on its path, and fails a test that calls one                                          |
+| What failed                                                                                                                                                | What prevents it now                                                                                                                                                    |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Eight stand-in settings in `test/module_helpers.zsh` held the real values, so a module that wrote one out instead of reading its setting would have passed | Each differs from the real one, and `test/paths.test.zsh` fails, by name, on any that matches                                                                           |
+| A test function moved in its file was left out of the list at the end, so it never ran and the file still passed                                           | `run_module_tests` fails when the file defines a `test_*` function it wasn't given. Taking one out of a list failed that file (tested 2026-12-30)                       |
+| A test file that hung would have held up the whole run with no message                                                                                     | The runner stops each file at a time limit and names it, which `test/runner-options.test.zsh` checks                                                                    |
+| The check that the helper's copy names no real path saw only double-quoted ones                                                                            | It sees a path however it's quoted, and `test/root-helper-arguments.test.zsh` adds one of each kind                                                                     |
+| The whole-script tests' copy of the script could have run the real `sudo` or `launchctl`                                                                   | `test/whole_script_helpers.zsh` puts refusals of both first on its path, and fails a test that calls one. Only `launchctl print` gets an answer, as it just reads a job |
 
 - **No lint rule added:** each is checked by running the tests, which also
   covers a value or a list that's built as it runs.

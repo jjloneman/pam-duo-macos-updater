@@ -46,6 +46,15 @@ typeset -gr RELEASE_FIELDS_FILTER='
   | @tsv
 '
 
+# Succeeds if both installed releases are still listed.
+are_releases_listed() {
+  if [[ ${openssl_listed} == true && ${duo_listed} == true ]]; then
+    return 0
+  fi
+
+  return 1
+}
+
 # Sets the targets to the newest allowed versions, never going backward.
 choose_targets() {
   local newest_duo newest_openssl
@@ -69,15 +78,21 @@ describe_targets() {
   return 0
 }
 
-# Succeeds if OpenSSL's series is close to the end of its support.
+# Succeeds if OpenSSL's series has no more than this many days of support left.
 is_series_ending() {
-  local ends warning_seconds
+  if ((${#} != 1)); then
+    fail "is_series_ending needs a number of days"
+
+    return 1
+  fi
+
+  local ends seconds_left
 
   # -j and -f parse the date without changing the clock.
   ends="$(date -j -f %F "${OPENSSL_SUPPORT_ENDS}" +%s)"
-  warning_seconds="$(to_seconds days="${OPENSSL_SUPPORT_WARNING_DAYS}")"
+  seconds_left="$(to_seconds days="${1}")"
 
-  if (($(date +%s) + warning_seconds >= ends)); then
+  if (($(date +%s) + seconds_left >= ends)); then
     return 0
   fi
 
@@ -242,15 +257,20 @@ release_fields() {
   return "$?"
 }
 
-# Prints a warning if OpenSSL's series is close to the end of its support.
+# Warns if OpenSSL's series is close to the end of its support, returning 1 once
+# it's too close to leave.
 warn_if_series_ending() {
-  if ! is_series_ending; then
+  if ! is_series_ending "${OPENSSL_SUPPORT_WARNING_DAYS}"; then
     return 0
   fi
 
   # Say what's needed, as OPENSSL_SERIES has to be changed by hand.
-  print -r -- "WARNING: OpenSSL ${OPENSSL_SERIES} support ends" \
+  print -r -u2 -- "WARNING: OpenSSL ${OPENSSL_SERIES} support ends" \
     "${OPENSSL_SUPPORT_ENDS}; choose its successor in pam-duo-macos-updater."
+
+  if is_series_ending "${OPENSSL_SUPPORT_FAILURE_DAYS}"; then
+    return 1
+  fi
 
   return 0
 }
