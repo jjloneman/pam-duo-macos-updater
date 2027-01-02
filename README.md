@@ -202,6 +202,8 @@ imported, not code from this repo. On 2026-11-06, on one Mac, with duo_unix
   - Approving, denying and Duo being unreachable, for a plain `sudo`.
 - **Not yet proven:**
   - A closed terminal during the proof, as a real run.
+  - Ctrl-C or a restart during an install, as a real run.
+  - An install straight after another approval, or with `sudo` set to keep none.
   - A real release going through the waiting period.
   - Anything in this repo's own layout, which is why the real tests are repeated
     in [issue 7](https://github.com/jjloneman/pam-duo-macos-updater/issues/7).
@@ -248,7 +250,9 @@ terminal, a pull request or the OKF dashboard issue.
   [exit codes](docs/references/exit-codes.md) and the
   [zsh scripting rules](docs/references/zsh-scripting-rules.md).
 - [docs/playbooks/](docs/playbooks/index.md): procedures, so far only the
-  [real tests](docs/playbooks/real-tests.md) the owner runs.
+  [real tests](docs/playbooks/real-tests.md) the owner runs, whose
+  [script](scripts/real-tests.zsh) walks through the installs and records each
+  result.
 
 ## 🔒 Security
 

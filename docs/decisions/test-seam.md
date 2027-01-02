@@ -14,8 +14,8 @@ tags:
   - sourcing
   - stubs
   - testing
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T19:44:48Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T15:58:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-28T10:56:36Z" }
   - { by: "human:jjloneman", at: "2026-12-28T13:58:43Z" }
@@ -61,6 +61,10 @@ or phone.
   - A few tests still run the whole script this way, in
     `test/whole-script.test.zsh`, for what only shows when the modules run
     together, such as the script loading zsh's `is-at-least` for them.
+  - The tests of `scripts/real-tests.zsh`, the owner's script for the real
+    installs, run a copy of it the same way. It answers a person at a terminal,
+    so they give it one. Its `sudo` and its build are stand-ins, and the install
+    and the root-owned helper are copies of the real ones.
 - **The root-owned helper is run whole, as a sandbox copy,** with stand-in tools
   first on its `PATH`.[^root-helper-helpers]
   - What matters there is what each failure or signal leaves in place, which

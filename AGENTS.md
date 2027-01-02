@@ -31,6 +31,10 @@ Cisco. See [README.md](README.md).
 - `scripts/mutate.zsh`: the mutation spot-check, with its parts in
   `scripts/mutate/` and its list in `test/mutations.txt`. It copies the tree
   with coverage's `tree.zsh`.
+- `scripts/real-tests.zsh`: walks the owner through the real installs and
+  records the results, with its parts in `scripts/real-tests/`. Never run its
+  cases: it replaces the real module. Update its `EXPECTED` list with any change
+  to what an install does.
 - `scripts/test.zsh`: runs the named test files, or every `test/*.test.zsh`,
   side by side, printing each one's output in order. Test files must not share
   writable state.
@@ -44,6 +48,10 @@ Cisco. See [README.md](README.md).
   which stop the run rather than act outside their scratch folder.
 - `test/runner_helpers.zsh`: a scratch folder of small test files to run the
   runner on.
+- `test/real_tests_helpers.zsh`: a sandbox copy of `scripts/real-tests.zsh` to
+  run on a terminal of its own, with the real install code and only `sudo` and
+  the build played, by `test/real_tests_stand_in_helpers.zsh`.
+  `test/real_tests_part_helpers.zsh` loads its parts for their own tests.
 - `test/root_helper_helpers.zsh`: a sandbox copy of the root-owned helper to
   run, with `test/tool_helpers.zsh`: stand-ins for the tools it calls, which
   fail or send a signal at a chosen call.
