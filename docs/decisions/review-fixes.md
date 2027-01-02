@@ -3,8 +3,8 @@ type: Decision
 title: "Fixes found in review"
 description:
   "What code reviews and the owner's review found wrong in this repo's lint,
-  test and coverage tooling, what prevents each now, and how that's verified, so
-  similar work can fail faster."
+  test and coverage tooling and its helper, what prevents each now, and how
+  that's verified, so similar work can fail faster."
 tags:
   - coverage
   - false-pass
@@ -13,8 +13,8 @@ tags:
   - review
   - testing
   - zsh
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
@@ -198,6 +198,19 @@ anything.
 
 - **No lint rule added:** each is checked by running the tests, which also
   covers a value or a list that's built as it runs.
+
+## Found in issue 27
+
+The helper checked everything else before it looked for an unfinished install.
+
+| What failed                                                                               | What prevents it now                                                                 | Verified by                                                            |
+| :---------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- | :--------------------------------------------------------------------- |
+| A refusal for an unrelated reason, such as a bad Duo config, left an unproven module live | `main` restores right after taking the lock, before `is_safe_to_swap` reads anything | `test/root-helper-leftover.test.zsh`, and a mutation that checks first |
+| A refusal after staging left `pam_duo.so.new` behind                                      | `swap_and_prove` and `swap_in` remove it                                             | `expect_no_leftovers` in each such case, and two mutations             |
+| The script said "nothing changed" after a refusal that had restored the old module        | It says the new module wasn't installed                                              | `test/reports.test.zsh` and `test/helper-handoff.test.zsh`             |
+
+- **No lint rule added:** the order of two calls depends on what they do, so a
+  mutation in `test/mutations.txt` guards it instead.
 
 ## Why
 

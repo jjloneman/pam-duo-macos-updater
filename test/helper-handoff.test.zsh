@@ -135,7 +135,7 @@ test_refusal() {
 
   # When/Then - nothing changes, and the helper's reason is shown
   expect_install 1 old none none
-  expect_contains "reason" "so nothing changed" "${last_error}"
+  expect_contains "reason" "so the new module wasn't installed" "${last_error}"
   expect_contains "helper's reason" "must set failmode = secure" \
     "${CALL_OUTPUT}"
   expect_missing "second approval" "second push" "${CALL_OUTPUT}"
@@ -150,14 +150,26 @@ test_unfinished_install() {
 
   # Given - an unproven module live, with another run's marker
   prepare_handoff
-  print -r -- "unproven" > "${PAM_MODULE_PATH}"
-  print -r -- "old" > "${PAM_MODULE_PATH}.previous"
-  print -r -- "run.0" > "${SWAPPED_FLAG}"
+  leave_unfinished_install
 
   # When/Then - the new module is in, and the proven one is kept
   expect_install 0 new old none
   expect_contains "log" "didn't finish; restoring first" \
     "$(< "${SANDBOX}/build.log")"
+
+  test_case "shows that it restored the old module, when it then refuses"
+
+  # Given - the same, with a config that would fail open
+  prepare_handoff
+  leave_unfinished_install
+  print -r -- "failmode = safe" > "${SANDBOX}/pam_duo.conf"
+
+  # When/Then - the proven module is back, and nothing claims otherwise
+  expect_install 1 old old none
+  expect_contains "restore" "restored the previous module" "${CALL_OUTPUT}"
+  expect_contains "helper's reason" "must set failmode = secure" \
+    "${CALL_OUTPUT}"
+  expect_missing "claim" "nothing changed" "${CALL_OUTPUT}"
 
   test_case "never says it restored when it couldn't"
 

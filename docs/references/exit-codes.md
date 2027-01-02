@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T12:04:27Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:37Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
@@ -35,21 +35,23 @@ a verified module. Its exit status says what happened to the installed module.
 **These numbers don't change**, because the script reads them. The helper names
 them with `EXIT_*` constants.
 
-| Status | Name                         | The module afterwards               | When                                                                                                                |
-| -----: | :--------------------------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
-|    `0` | `EXIT_PROVEN`                | The new one, proven                 | A Duo approval arrived through the new module before the timeout.                                                   |
-|    `2` | `EXIT_REFUSED`               | Untouched                           | It refused before the swap: bad arguments, not root, the lock held, an unsafe config, no module, or a changed file. |
-|    `3` | `EXIT_RESTORED`              | The old one, restored               | No approval arrived before the timeout.                                                                             |
-|    `4` | `EXIT_RESTORED_AFTER_SIGNAL` | The old one, restored               | A hangup, interrupt or terminate signal arrived after the swap began, such as a closed terminal.                    |
-|    `5` | `EXIT_RESTORE_FAILED`        | Unknown: **test `sudo` right away** | Restoring the old module failed, after a timeout, a signal, or an earlier install's leftover marker.                |
+| Status | Name                         | The module afterwards               | When                                                                                                           |
+| -----: | :--------------------------- | :---------------------------------- | :------------------------------------------------------------------------------------------------------------- |
+|    `0` | `EXIT_PROVEN`                | The new one, proven                 | A Duo approval arrived through the new module before the timeout.                                              |
+|    `2` | `EXIT_REFUSED`               | Unchanged, or the old one, restored | It refused to install: bad arguments, not root, the lock held, an unsafe config, no module, or a changed file. |
+|    `3` | `EXIT_RESTORED`              | The old one, restored               | No approval arrived before the timeout.                                                                        |
+|    `4` | `EXIT_RESTORED_AFTER_SIGNAL` | The old one, restored               | A hangup, interrupt or terminate signal arrived after the swap began, such as a closed terminal.               |
+|    `5` | `EXIT_RESTORE_FAILED`        | Unknown: **test `sudo` right away** | Restoring the old module failed, after a timeout, a signal, or an earlier install's leftover marker.           |
 
-- **A refusal after the swap is still `2`:** if moving the new module into place
-  fails, the old module is still the live one, so nothing changed.
+- **A failed swap is still `2`:** if moving the new module into place fails, the
+  old module is still the live one.
 - **Restoring first:** a marker left by an unfinished install makes the helper
-  restore the old module before it swaps in the new one. Its checks on the
-  arguments, root, the lock, the config and the installed module come first, and
-  a refusal by one of those restores nothing. If the restore fails, it exits `5`
-  without swapping.
+  restore the old module before it checks the config or anything else on disk.
+  So a `2` can follow a restore, and the helper's output then says
+  `restored the previous module`. Only bad arguments, not being root and a lock
+  it can't take come first, and those restore nothing, so an unproven module
+  stays live. If the restore fails, it exits `5` without swapping (Tested
+  2027-01-02).
 - **Any other status** is unexpected, and the script says to test `sudo`.
 - **Tested on 2026-12-30, in a sandbox and not as root:** the
   `test/root-helper-*.test.zsh` files check all five statuses, and the module

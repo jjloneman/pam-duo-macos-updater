@@ -9,8 +9,9 @@ description:
 # Decisions
 
 - [Fixes found in review](review-fixes.md) - What code reviews and the owner's
-  review found wrong in this repo's lint, test and coverage tooling, what
-  prevents each now, and how that's verified, so similar work can fail faster.
+  review found wrong in this repo's lint, test and coverage tooling and its
+  helper, what prevents each now, and how that's verified, so similar work can
+  fail faster.
 - [How a dead daily check gets noticed](dead-daily-check.md) - Each good daily
   check will put off a warning held by ntfy, so the phone hears only when checks
   stop, and install will run a check at once.

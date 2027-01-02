@@ -100,10 +100,9 @@ the imported code, as of 2026-11-06.
     output or send false alerts.
 - **A forced kill can skip rollback.** `SIGKILL` during the proof leaves the new
   module live and unproven, and so does losing power. A leftover marker then
-  raises an alert, even after a restart, and the next install restores the
-  proven module first, unless something else, such as the Duo config, is refused
-  before that. See
-  [issue 27](https://github.com/jjloneman/pam-duo-macos-updater/issues/27).
+  raises an alert, even after a restart. The next install's helper restores the
+  proven module first, even if it then refuses. An install the script stops
+  before starting the helper restores nothing.
 - **Other accounts on the Mac may be able to read the ntfy topic,** as of
   2026-12-27. The tool doesn't check its file's mode, and `ps` shows the topic
   while an alert is being sent. Whoever has it can read the alerts or send fake

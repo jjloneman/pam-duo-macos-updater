@@ -16,8 +16,8 @@ tags:
   - sudo
   - touch-id
   - undo
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
   - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
@@ -288,8 +288,8 @@ it you mean to keep.
 - **As of 2027-01-02, wait for [#24] first.** It makes the helper notice an
   install that a power cut interrupted. Without it, a power cut in steps 7 to 9
   would leave an untested module in place, with no warning.
-- **Don't wait for [#27], [#28] and [#36],** the helper's other open fixes. Each
-  one means [repeating some steps](#when-to-run-them-again).
+- **Don't wait for [#28] and [#36],** the helper's other open fixes. Each one
+  means [repeating some steps](#when-to-run-them-again).
 
 If the repo has moved on since step 1, update the copy, and note the new commit:
 
@@ -909,7 +909,6 @@ some of them.
 
 [#7]: https://github.com/jjloneman/pam-duo-macos-updater/issues/7
 [#24]: https://github.com/jjloneman/pam-duo-macos-updater/issues/24
-[#27]: https://github.com/jjloneman/pam-duo-macos-updater/issues/27
 [#28]: https://github.com/jjloneman/pam-duo-macos-updater/issues/28
 [#29]: https://github.com/jjloneman/pam-duo-macos-updater/issues/29
 [#30]: https://github.com/jjloneman/pam-duo-macos-updater/issues/30
