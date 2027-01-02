@@ -1,0 +1,24 @@
+# What only a real run can prove.
+#
+# A line that starts with # is a comment. Any other is `path:line: reason`, for
+# a line of bin/, lib/ or libexec/ that no test can reach. `pnpm coverage` leaves
+# it out of the totals, and fails on one the tests do run.
+#
+# There are no such lines yet. The tests run the code below against stand-ins,
+# so what's left is how the real thing behaves. scripts/real-tests.zsh has a
+# case for each, named after the dash.
+#
+# - sudo loads the new module, and Duo's push goes through it - approve
+# - sudo keeps no approval from before the proof - cached-ticket
+# - sudo fails on a denied push, rather than taking a password - deny
+# - sudo -n refuses once it's set to keep no approval - no-ticket
+# - Ctrl+C reaches sudo and the helper from a real terminal - interrupt-before,
+#   interrupt-restore
+# - Closing a window reaches the helper through sudo - close
+# - The mark and the module are still there after a restart - restart
+#
+# Only docs/playbooks/real-tests.md covers these, by hand:
+#
+# - launchd starts the daily check at its hour, and it waits for an install
+# - An alert reaches a phone
+# - Touch ID stays out of the second approval
