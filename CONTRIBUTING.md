@@ -96,7 +96,12 @@ lock someone out of `sudo`.
 - **Don't test against your own PAM setup** to try out a change unless you know
   how to recover from it.
 - **Name anything only a real run can prove** in your PR, rather than writing a
-  test that fakes it.
+  test that fakes it. Add it to `test/real-only.txt` too, which lists what's
+  still left to a real run.
+- **The maintainer's runs follow** the
+  [real tests](docs/playbooks/real-tests.md) playbook, and its script,
+  `scripts/real-tests.zsh`. Don't run either unless you can recover from a
+  broken `sudo`.
 
 ## 🔒 Security problems
 

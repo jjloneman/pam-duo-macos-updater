@@ -13,6 +13,7 @@ SOURCED_FILES=(
   scripts/hooks/*.zsh
   scripts/lint/*.zsh
   scripts/mutate/*.zsh
+  scripts/real-tests/*.zsh
   test/*helpers.zsh
 )
 
