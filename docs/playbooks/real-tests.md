@@ -16,9 +16,11 @@ tags:
   - sudo
   - touch-id
   - undo
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
-verified: { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
+verified:
+  - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
 sources:
   - id: daily-check
     resource: ../../lib/daily_check.zsh

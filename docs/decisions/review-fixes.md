@@ -13,13 +13,14 @@ tags:
   - review
   - testing
   - zsh
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:52:00Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T23:31:45Z" }
   - { by: "human:jjloneman", at: "2026-12-28T18:52:25Z" }
   - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
 ---
 
 # Fixes found in review
