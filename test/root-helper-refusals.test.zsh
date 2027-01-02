@@ -77,6 +77,28 @@ test_duo_config() {
   return 0
 }
 
+# Tests a flush to disk that fails, before the marker or after it.
+test_flush_failures() {
+  local -i flush_call
+
+  describe "pam-duo-macos-updater-root, when it can't flush to disk"
+  test_case "leaves the old module live and no marker"
+
+  for flush_call in 1 2; do
+    # Given - the flush before the marker failing, then the one after it
+    prepare_install
+    set_faults "sync ${flush_call} fail"
+
+    # When/Then - the staged copy is left behind until issue 27
+    install_new_module
+    expect_outcome 2 old old none
+    expect_contains "reason for flush ${flush_call}" "sync: failing" \
+      "${HELPER_OUTPUT}"
+  done
+
+  return 0
+}
+
 # Tests that one run at a time does anything.
 test_lock() {
   describe "pam-duo-macos-updater-root, taking its lock"
@@ -240,7 +262,7 @@ test_swap_failures() {
 
   # When/Then - it stops there, with the staged copy left behind until issue 27
   install_new_module
-  expect_outcome 2 old old ""
+  expect_outcome 2 old old none
   expect_contains "reason" "permission denied" "${HELPER_OUTPUT}"
 
   test_case "clears its marker when it can't move the module"
@@ -252,7 +274,7 @@ test_swap_failures() {
   # When/Then - it stops there, with the staged copy left behind until issue 27
   install_new_module
   expect_outcome 2 old old none
-  expect_contains "reason" "couldn't move the new module into place" \
+  expect_contains "reason" "couldn't swap in the new module" \
     "${HELPER_OUTPUT}"
 
   return 0
@@ -260,6 +282,7 @@ test_swap_failures() {
 
 run_module_tests "root helper refusals" \
   test_duo_config \
+  test_flush_failures \
   test_lock \
   test_missing_module \
   test_root \

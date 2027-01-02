@@ -16,6 +16,32 @@
 typeset -g HELPER_OUTPUT=""
 typeset -gi HELPER_STATUS=0
 
+# Removes what the real helper keeps in /var/run, as a restart does.
+#
+# - It reads the helper itself for those names, so a marker moved back there is
+#   removed here too.
+empty_run_folder() {
+  local setting_name
+  local -a setting_names
+
+  setting_names=(${(f)"$(sed -nE \
+    's#^typeset -gr ([A-Z_]+)="/var/run/.*#\1#p' \
+    "${REPO_ROOT}/libexec/pam-duo-macos-updater-root")"})
+
+  # Finding none would make this do nothing, and the test would still pass.
+  if ((${#setting_names} == 0)); then
+    print -r -- "the helper names nothing in /var/run" >&2
+
+    exit 1
+  fi
+
+  for setting_name in "${setting_names[@]}"; do
+    rm -f -- "${(P)setting_name}"
+  done
+
+  return 0
+}
+
 # Checks that a run used its stand-ins as meant, and that zsh didn't warn about
 # a variable's scope in what the run printed, which the test runner can't see.
 expect_clean_run() {
@@ -198,8 +224,6 @@ use_helper_paths() {
     "typeset -gr PAM_CONFIG=${(qq)SANDBOX}/sudo_local"
     'typeset -gr PAM_MODULE_PATH="/usr/local/lib/pam/pam_duo.so"'
     "typeset -gr PAM_MODULE_PATH=${(qq)PAM_MODULE_PATH}"
-    'typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"'
-    "typeset -gr SWAPPED_FLAG=${(qq)SWAPPED_FLAG}"
     '  if ((EUID != 0)); then' '  if ((0 != 0)); then'
   )
 

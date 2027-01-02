@@ -58,7 +58,7 @@ typeset -grA FIXED_SETTINGS=(
   STALE_CHECK_SECONDS 259200
   SUDO_CONFIG_FILE "/etc/pam.d/sudo"
   SUDO_LOCAL_CONFIG_FILE "/etc/pam.d/sudo_local"
-  SWAPPED_FLAG "/var/run/pam-duo-macos-updater-swapped"
+  SWAPPED_FLAG "/usr/local/lib/pam/pam_duo.so.swapped"
   SWAP_WAIT_SECONDS 30
   TOUCH_ID_MODULE_PATH "/usr/lib/pam/pam_tid.so.2"
   UPDATE_LOCK_WAIT_SECONDS 300
@@ -154,7 +154,7 @@ test_helper_copies() {
     call read_setting "${setting_name}" "${LIB_DIR}/paths.zsh"
 
     # Then - it has a value, and the helper's line is the same
-    expect_contains "${setting_name}" "${setting_name}=\"/" "${CALL_OUTPUT}"
+    expect_contains "${setting_name}" "${setting_name}=\"" "${CALL_OUTPUT}"
     expect_equal "${setting_name} in the helper" "${CALL_OUTPUT}" \
       "$(read_setting "${setting_name}" "${HELPER_FILE}")"
   done

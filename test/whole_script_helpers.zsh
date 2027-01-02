@@ -173,8 +173,6 @@ replace_script_lines() {
     "typeset -gr SUDO_CONFIG_FILE=${(qq)SUDO_CONFIG_FILE}" \
     'typeset -gr SUDO_LOCAL_CONFIG_FILE="/etc/pam.d/sudo_local"' \
     "typeset -gr SUDO_LOCAL_CONFIG_FILE=${(qq)SUDO_LOCAL_CONFIG_FILE}" \
-    'typeset -gr SWAPPED_FLAG="/var/run/pam-duo-macos-updater-swapped"' \
-    "typeset -gr SWAPPED_FLAG=${(qq)SWAPPED_FLAG}" \
     'typeset -gr TOUCH_ID_MODULE_PATH="/usr/lib/pam/pam_tid.so.2"' \
     "typeset -gr TOUCH_ID_MODULE_PATH=${(qq)TOUCH_ID_MODULE_PATH}"
 

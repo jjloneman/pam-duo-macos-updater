@@ -12,8 +12,8 @@ tags:
   - restore
   - root
   - status
-status: stable
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-01T06:07:50Z" }
+status: draft
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:10:28Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
@@ -38,7 +38,7 @@ them with `EXIT_*` constants.
 |    `0` | `EXIT_PROVEN`                | The new one, proven                 | A Duo approval arrived through the new module before the timeout.                                                   |
 |    `2` | `EXIT_REFUSED`               | Untouched                           | It refused before the swap: bad arguments, not root, the lock held, an unsafe config, no module, or a changed file. |
 |    `3` | `EXIT_RESTORED`              | The old one, restored               | No approval arrived before the timeout.                                                                             |
-|    `4` | `EXIT_RESTORED_AFTER_SIGNAL` | The old one, restored               | A hangup, interrupt or terminate signal arrived after the swap, such as a closed terminal.                          |
+|    `4` | `EXIT_RESTORED_AFTER_SIGNAL` | The old one, restored               | A hangup, interrupt or terminate signal arrived after the swap began, such as a closed terminal.                    |
 |    `5` | `EXIT_RESTORE_FAILED`        | Unknown: **test `sudo` right away** | Restoring the old module failed, after a timeout, a signal, or an earlier install's leftover marker.                |
 
 - **A refusal after the swap is still `2`:** if moving the new module into place
