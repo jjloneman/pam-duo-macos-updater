@@ -13,12 +13,13 @@ tags:
   - openssl
   - standing-problems
   - status
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:47:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
   - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 ---
 
 # What auto and status return for standing problems

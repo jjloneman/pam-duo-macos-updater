@@ -13,11 +13,12 @@ tags:
   - security
   - sudo
   - tampering
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:20:21Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-31T06:05:58Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 ---
 
 # Why the helper is root-owned

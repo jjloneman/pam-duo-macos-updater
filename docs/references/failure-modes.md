@@ -12,7 +12,7 @@ tags:
   - restore
   - root
   - signals
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T13:47:46Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-11-11T22:29:32Z" }
@@ -25,6 +25,7 @@ verified:
   - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
   - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T15:29:41Z" }
 ---
 
 # Failure modes
