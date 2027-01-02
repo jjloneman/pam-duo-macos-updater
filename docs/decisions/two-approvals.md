@@ -13,12 +13,13 @@ tags:
   - sudo
   - touch-id
   - unattended
-status: draft
+status: stable
 generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T11:10:28Z" }
 verified:
   - { by: "human:jjloneman", at: "2026-12-25T07:58:37Z" }
   - { by: "human:jjloneman", at: "2026-12-27T18:23:39Z" }
   - { by: "human:jjloneman", at: "2027-01-01T09:04:12Z" }
+  - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
 sources:
   - id: apple-pam-modules
     resource: https://github.com/apple-oss-distributions/pam_modules/tree/pam_modules-217.0.1
