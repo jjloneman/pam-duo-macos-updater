@@ -246,7 +246,8 @@ terminal, a pull request or the OKF dashboard issue.
 - [docs/references/](docs/references/index.md): facts, including the
   [exit codes](docs/references/exit-codes.md) and the
   [zsh scripting rules](docs/references/zsh-scripting-rules.md).
-- [docs/playbooks/](docs/playbooks/index.md): procedures, none yet.
+- [docs/playbooks/](docs/playbooks/index.md): procedures, so far only the
+  [real tests](docs/playbooks/real-tests.md) the owner runs.
 
 ## 🔒 Security
 
