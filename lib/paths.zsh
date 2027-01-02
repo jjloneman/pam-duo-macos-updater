@@ -70,6 +70,10 @@ typeset -gr HELPER_SOURCE="${0:A:h:h}/libexec/pam-duo-macos-updater-root"
 # Keep this many build logs, so a failure can still be read later.
 typeset -gri KEPT_BUILD_LOGS=5
 
+# Wait this long to see whether another run holds the lock. With no wait at all,
+# zsystem can't tell a lock that's held from a file it can't open.
+typeset -gri LOCK_TEST_SECONDS=1
+
 # Where launchd and the builds write their output.
 typeset -gr LOG_DIR="${HOME}/Library/Logs/pam-duo-macos-updater"
 
@@ -121,6 +125,9 @@ typeset -gr OPENSSL_DOWNLOAD_URL="${OPENSSL_SITE_URL}/releases/download"
 
 # When OPENSSL_SERIES stops getting fixes.
 typeset -gr OPENSSL_SUPPORT_ENDS="2030-04-08"
+
+# Fail `auto` and `status` this long before OPENSSL_SUPPORT_ENDS.
+typeset -gri OPENSSL_SUPPORT_FAILURE_DAYS=30
 
 # Warn this long before OPENSSL_SUPPORT_ENDS.
 typeset -gri OPENSSL_SUPPORT_WARNING_DAYS=180

@@ -31,6 +31,7 @@ typeset -grA FIXED_SETTINGS=(
   HELPER_OWNER_MODE "root:755"
   HELPER_PATH "/usr/local/libexec/pam-duo-macos-updater-root"
   KEPT_BUILD_LOGS 5
+  LOCK_TEST_SECONDS 1
   LOOKUP_TIMEOUT_SECONDS 60
   MAX_RELEASE_PAGES 20
   MIN_FREE_GB 2
@@ -46,6 +47,7 @@ typeset -grA FIXED_SETTINGS=(
   OPENSSL_SERIES 3.5
   OPENSSL_SITE_URL "https://github.com/openssl/openssl"
   OPENSSL_SUPPORT_ENDS 2030-04-08
+  OPENSSL_SUPPORT_FAILURE_DAYS 30
   OPENSSL_SUPPORT_WARNING_DAYS 180
   PAM_DIRECTORY "/usr/local/lib/pam"
   PAM_MODULE_PATH "/usr/local/lib/pam/pam_duo.so"

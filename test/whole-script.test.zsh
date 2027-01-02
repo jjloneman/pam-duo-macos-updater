@@ -12,6 +12,9 @@ hash -r
 # - Each run is of a copy in the sandbox. The other tests cover each module with
 #   the rest played, so this only has what takes several of them.
 
+# The daily job's own name, which its settings file is called.
+typeset -gr REAL_AGENT_LABEL="io.github.jjloneman.pam-duo-macos-updater-check"
+
 typeset -gr REPO_ROOT="${0:A:h:h}"
 
 source "${0:A:h}/entry_point_helpers.zsh"
@@ -20,6 +23,45 @@ source "${0:A:h}/module_helpers.zsh"
 source "${0:A:h}/release_helpers.zsh"
 source "${0:A:h}/replace_line_helpers.zsh"
 source "${0:A:h}/whole_script_helpers.zsh"
+
+# Causes one of the problems `auto` and `status` report.
+make_problem() {
+  if ((${#} != 2)); then
+    print -r -- "make_problem needs a problem and the state folder" >&2
+
+    return 2
+  fi
+
+  case "${1}" in
+    failed-check)
+      : > "${2}/last-check-failure"
+      ;;
+    failed-run)
+      print -r -- $'\tlast exit code = 127' > "${SANDBOX}/job-state"
+      ;;
+    helper)
+      rm -f -- "${HELPER_PATH}"
+      ;;
+    module)
+      rm -f -- "${PAM_MODULE_PATH}"
+      mkdir -p -- "${SANDBOX}/home/Library/LaunchAgents"
+      : > "${SANDBOX}/home/Library/LaunchAgents/${REAL_AGENT_LABEL}.plist"
+      ;;
+    release)
+      offer_releases openssl-3.5.8@80
+      ;;
+    unfinished)
+      : > "${SWAPPED_FLAG}"
+      ;;
+    *)
+      print -r -- "make_problem doesn't know ${1}" >&2
+
+      return 2
+      ;;
+  esac
+
+  return "$?"
+}
 
 # Tests a build of a release still held back, up to its first real step.
 test_build() {
@@ -108,6 +150,27 @@ Duo can't be approving sudo" "$(read_if_present "${SANDBOX}/sent")"
   return 0
 }
 
+# Tests `auto` and `status` when all is well.
+test_healthy() {
+  local command
+
+  describe "pam-duo-macos-updater auto and status"
+  test_case "succeed when nothing is wrong"
+
+  # Given - a check that worked
+  prepare_script
+  run_whole_script check
+
+  for command in auto status; do
+    # When/Then - there's nothing to warn about
+    run_whole_script "${command}"
+    expect_equal "${command}" "0" "${CALL_STATUS}"
+    expect_missing "${command}'s output" "WARNING" "${CALL_OUTPUT}"
+  done
+
+  return 0
+}
+
 # Tests a helper that isn't the one this repo holds.
 test_helper_problem() {
   describe "pam-duo-macos-updater check, with a missing helper"
@@ -155,10 +218,50 @@ update; approve 2 pushes."
   return 0
 }
 
+# Tests that `auto` and `status` agree about what's already wrong.
+test_standing_problems() {
+  local command problem
+  local state_dir="${SANDBOX}/home/.local/state/pam-duo-macos-updater"
+
+  # What each problem makes both commands say.
+  local -A problem_texts=(
+    failed-check "the last daily Duo check failed"
+    failed-run "the last daily Duo check failed"
+    helper "${SANDBOX}/libexec/pam-duo-macos-updater-root is missing"
+    module "${PAM_MODULE_PATH} is missing"
+    release "no longer listed, so it may have been pulled: OpenSSL 3.5.9"
+    unfinished "an install didn't finish"
+  )
+
+  describe "pam-duo-macos-updater auto and status, with a problem"
+  test_case "both fail, and say what it is"
+
+  for problem in "${(@k)problem_texts}"; do
+    # Given - a check that worked, then that problem
+    prepare_script
+    run_whole_script check
+    make_problem "${problem}" "${state_dir}"
+
+    for command in auto status; do
+      # When/Then - both count it
+      run_whole_script "${command}"
+      expect_equal "${command}, ${problem}" "1" "${CALL_STATUS}"
+      expect_contains "${command}, ${problem}'s output" \
+        "${problem_texts[${problem}]}" "${CALL_OUTPUT}"
+    done
+
+    rm -f -- "${SWAPPED_FLAG}"
+  done
+
+  return 0
+}
+
 run_module_tests "whole script" \
   test_build \
   test_check \
   test_failed_check \
+  test_healthy \
   test_helper_problem \
-  test_ready_update
+  test_ready_update \
+  test_standing_problems
 exit "$?"

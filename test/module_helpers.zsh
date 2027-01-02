@@ -232,11 +232,13 @@ use_test_limits() {
   typeset -g CHECK_LOCK_WAIT_SECONDS=13
   typeset -g DOWNLOAD_TIMEOUT_SECONDS=33
   typeset -g KEPT_BUILD_LOGS=2
+  typeset -g LOCK_TEST_SECONDS=2
   typeset -g LOOKUP_TIMEOUT_SECONDS=22
   typeset -g MAX_RELEASE_PAGES=3
   typeset -g MIN_FREE_GB=4
   typeset -g MORATORIUM_DAYS=5
   typeset -g NETWORK_RETRIES=2
+  typeset -g OPENSSL_SUPPORT_FAILURE_DAYS=29
   typeset -g OPENSSL_SUPPORT_WARNING_DAYS=90
   typeset -g REALERT_FAILURE_SECONDS=50
   typeset -g REALERT_SECONDS=100

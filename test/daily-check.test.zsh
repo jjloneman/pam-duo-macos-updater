@@ -32,6 +32,13 @@ alert() {
 }
 
 # Stands in for `lib/releases.zsh`.
+are_releases_listed() {
+  [[ ${openssl_listed} == true && ${duo_listed} == true ]]
+
+  return "$?"
+}
+
+# Stands in for `lib/releases.zsh`.
 choose_targets() {
   succeeds choose_targets
 
@@ -57,8 +64,12 @@ is_helper_current() {
 }
 
 # Stands in for `lib/releases.zsh`. The series is ending only when a test names
-# `series_is_supported` as failing.
+# `series_is_supported` as failing, and only within the days to warn in.
 is_series_ending() {
+  if [[ ${1:-} != "${OPENSSL_SUPPORT_WARNING_DAYS}" ]]; then
+    return 1
+  fi
+
   if succeeds series_is_supported; then
     return 1
   fi

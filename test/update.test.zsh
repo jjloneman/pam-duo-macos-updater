@@ -10,6 +10,8 @@ hash -r
 #
 # - Every other module is a stand-in that prints its name, so the output is the
 #   order things ran in.
+#
+# - test/auto.test.zsh has what `update` runs.
 
 typeset -gr LIB_DIR="${0:A:h:h}/lib"
 
@@ -112,30 +114,6 @@ anyway." "${CALL_OUTPUT}"
   return 0
 }
 
-# Tests `update` with a release to install.
-test_ready_update() {
-  describe "update_if_ready, with a release ready"
-  test_case "installs a release that's ready, and fails when that does"
-
-  # Given - a module
-  : > "${PAM_MODULE_PATH}"
-
-  # When/Then - it installs
-  call update_if_ready
-  expect_equal "ready" "0" "${CALL_STATUS}"
-  expect_contains "ready's output" "today installed" "${CALL_OUTPUT}"
-
-  # When/Then - the install or the lookup fails
-  typeset -ga FAILING=(install_module)
-  call update_if_ready
-  expect_equal "install" "1" "${CALL_STATUS}"
-  typeset -ga FAILING=(load_release_state)
-  call update_if_ready
-  expect_equal "lookup" "1" "${CALL_STATUS}"
-
-  return 0
-}
-
 # Tests installing what was built.
 test_rebuild() {
   describe "build_or_rebuild rebuild"
@@ -232,64 +210,11 @@ isn't installed yet; follow the playbook first" "${CALL_OUTPUT}"
   return 0
 }
 
-# Tests `update` with a daily job that isn't watching.
-test_unmonitored_update() {
-  describe "update_if_ready, unmonitored"
-  test_case "fails for a job that isn't watching, once the rest is done"
-
-  # Given - a module
-  : > "${PAM_MODULE_PATH}"
-
-  # When/Then - nothing's ready
-  typeset -ga FAILING=(is_update_ready warn_if_unmonitored)
-  call update_if_ready
-  expect_equal "up to date" "1" "${CALL_STATUS}"
-  expect_contains "up to date's output" "is up to date" "${CALL_OUTPUT}"
-
-  # When/Then - an update is installed first
-  typeset -ga FAILING=(warn_if_unmonitored)
-  call update_if_ready
-  expect_equal "installed" "1" "${CALL_STATUS}"
-  expect_contains "installed's output" "today installed" "${CALL_OUTPUT}"
-
-  return 0
-}
-
-# Tests what `update` runs.
-test_update() {
-  describe "update_if_ready"
-  test_case "does nothing on a Mac with no module"
-
-  # When/Then - it's quiet, and that's no failure
-  call update_if_ready
-  expect_equal "status" "0" "${CALL_STATUS}"
-  expect_equal "output" "" "${CALL_OUTPUT}"
-
-  test_case "says so when the module is up to date"
-
-  # Given - a module, and nothing ready
-  : > "${PAM_MODULE_PATH}"
-  typeset -ga FAILING=(is_update_ready)
-
-  # When/Then - it stops there
-  call update_if_ready
-  expect_equal "status" "0" "${CALL_STATUS}"
-  expect_equal "output" "warn_if_unmonitored
-${(F)LOAD_STEPS}
-series checked
-Duo module is up to date: OpenSSL 3.5.9, duo_unix 2.3.0" "${CALL_OUTPUT}"
-
-  return 0
-}
-
 run_module_tests "update" \
   test_build \
   test_build_failures \
   test_nothing_ready \
-  test_ready_update \
   test_rebuild \
   test_rebuild_failures \
-  test_refusals \
-  test_unmonitored_update \
-  test_update
+  test_refusals
 exit "$?"

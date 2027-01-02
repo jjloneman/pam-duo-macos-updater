@@ -208,7 +208,8 @@ rebuild_now() {
 # Says that another run installed the update while this one waited.
 #
 # - It fails if that run never finished its install, as the module in place
-#   then hasn't been proven.
+#   then hasn't been proven. The marker alone says so, as this run now holds the
+#   lock.
 report_finished_elsewhere() {
   local installed_text="OpenSSL ${installed_openssl}, duo_unix ${installed_duo}"
 
@@ -226,31 +227,34 @@ report_finished_elsewhere() {
 
 # Rebuilds if a release is ready, called by `update`.
 #
-# - A Mac with no module isn't using Duo, which isn't a problem: `update` may
-#   run on Macs that don't.
-#
 # - Returns 1 on any failure, so `update` can say so while carrying on.
 #
-# - Of the problems left from earlier, it reports only a daily job that has
-#   stopped succeeding, and OpenSSL's series ending, which doesn't fail it. It
-#   checks the helper too, but only when there's a release to install.
+# - That includes a problem left from earlier, which doesn't stop an install.
+#   It still returns 1 when that install fixes the problem, since it warned.
 update_if_ready() {
   local -i failed=0
 
-  if [[ ! -e ${PAM_MODULE_PATH} ]]; then
+  # `update` may run on a Mac that doesn't use Duo, which isn't a problem.
+  if ! is_duo_expected; then
     return 0
   fi
 
-  # Warn if the daily job isn't watching, as alerts then won't arrive.
-  if ! warn_if_unmonitored; then
+  if ! report_local_problems; then
     failed=1
+  fi
+
+  # With no module, which was just reported, there's nothing to compare.
+  if [[ ! -e ${PAM_MODULE_PATH} ]]; then
+    return 1
   fi
 
   if ! load_targets false; then
     return 1
   fi
 
-  warn_if_series_ending
+  if ! warn_if_release_removed; then
+    failed=1
+  fi
 
   if ! is_update_ready; then
     print -r -- "Duo module is up to date: OpenSSL ${installed_openssl}," \

@@ -24,6 +24,9 @@ alert_if_helper_problem() {
 }
 
 # Alerts if an install never finished, which may need a person to look.
+#
+# - The marker alone says so, as this run holds the lock, so no other install of
+#   this user's can still be going.
 alert_if_install_interrupted() {
   if [[ ! -e ${SWAPPED_FLAG} ]]; then
     rm -f "${STATE_DIR}/alerted-install-interrupted"
@@ -40,7 +43,7 @@ pam-duo-macos-updater status, then test sudo" "${REALERT_SECONDS}"
 # Alerts if an installed release is no longer listed, as it may have been pulled
 # for a serious reason.
 alert_if_release_removed() {
-  if [[ ${openssl_listed} == true && ${duo_listed} == true ]]; then
+  if are_releases_listed; then
     rm -f "${STATE_DIR}/alerted-release-removed"
 
     return 0
@@ -58,7 +61,7 @@ alert_if_release_removed() {
 
 # Alerts in plenty of time about moving to the next OpenSSL series.
 alert_if_series_ending() {
-  if ! is_series_ending; then
+  if ! is_series_ending "${OPENSSL_SUPPORT_WARNING_DAYS}"; then
     rm -f "${STATE_DIR}/alerted-series-ending"
 
     return 0
@@ -162,6 +165,10 @@ run_daily_check() {
   log "check starting"
 
   if ! check_in_turn; then
+    # Record the failure for `auto` and `status`, as launchd may not keep its
+    # own record once the Mac restarts or the job is loaded again.
+    touch "${STATE_DIR}/last-check-failure"
+
     # Alert with why, at most daily, and fail so launchd records it too.
     alert check-failed "Daily check failed: ${last_error}" \
       "${REALERT_FAILURE_SECONDS}"
@@ -169,10 +176,10 @@ run_daily_check() {
     return 1
   fi
 
-  # It worked, so any earlier failure alert is over.
-  rm -f "${STATE_DIR}/alerted-check-failed"
+  # It worked, so any earlier failure is over, and so is its alert.
+  rm -f "${STATE_DIR}"/{alerted-check-failed,last-check-failure}
 
-  # Record the success, which `update` and `status` use to spot a dead job.
+  # Record the success, which `auto` and `status` use to spot a dead job.
   date +%s > "${STATE_DIR}/last-check-success"
   log "check finished"
 

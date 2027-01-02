@@ -201,6 +201,20 @@ find: -f ${1} && -r ${1}
 with: -n ${1}
 tests: touch-id
 
+name: script reports an install that never finished
+file: lib/standing_problems.zsh
+in: warn_if_install_unfinished
+find: return 1
+with: return 0
+tests: unfinished-install
+
+name: script takes only a held lock for a running install
+file: lib/standing_problems.zsh
+in: is_another_run_active
+find: lock_status != 2
+with: lock_status == 0
+tests: unfinished-install
+
 name: script checks a download's checksum
 file: lib/downloads.zsh
 in: download_verified

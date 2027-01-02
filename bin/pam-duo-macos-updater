@@ -35,8 +35,8 @@ hash -r
 # - Every failure exits non-zero and says why, and the daily job also alerts.
 #   `update` and `status` report a daily job that has stopped succeeding.
 #
-# - A problem left from earlier, such as a pulled release, doesn't always make
-#   `auto` or `status` fail. docs/references/exit-codes.md lists which do.
+# - A problem left from earlier, such as an unfinished install, makes `auto` and
+#   `status` fail too. docs/references/exit-codes.md lists which do.
 #
 # - The part that needs root is in pam-duo-macos-updater-root, run from a
 #   root-owned copy. An install stops if that copy differs from this repo's,
@@ -52,8 +52,8 @@ hash -r
 # Usage: pam-duo-macos-updater auto | build | check | install | install-helper
 #        | rebuild | status
 #
-# - auto: for `update`, reports state, warns if the daily job has stopped
-#   succeeding, and rebuilds if a release is ready.
+# - auto: for `update`, reports anything that needs a person, and rebuilds if a
+#   release is ready.
 #
 # - build: builds and verifies a module, then discards it. Installs nothing.
 #
@@ -66,7 +66,7 @@ hash -r
 #
 # - rebuild: builds, verifies, installs, and proves a new module.
 #
-# - status: prints versions, the daily job's state, and standing alerts.
+# - status: prints versions, the daily job, and anything that needs a person.
 #
 # - build and rebuild take --ignore-moratorium, and --reinstall to rebuild even
 #   when up to date, which is also how to test the install and its rollback.
@@ -102,8 +102,8 @@ typeset -gr SCRIPT_PATH="${0:A}"
 # - With no `alert` to call, a daily job that stops here only logs why. `auto`
 #   and `status` stop here too, so they say so at once.
 for module_name in alerts build daily_check downloads durations helper install \
-  launchd logging pam_module paths releases reports status terminal touch_id \
-  update verify; do
+  launchd logging pam_module paths releases reports standing_problems status \
+  terminal touch_id update verify; do
   if ! source "${LIB_DIR}/${module_name}.zsh"; then
     print -r -u2 -- "pam-duo-macos-updater: couldn't load" \
       "${LIB_DIR}/${module_name}.zsh"
