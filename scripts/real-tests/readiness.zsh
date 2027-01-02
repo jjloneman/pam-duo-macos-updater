@@ -53,9 +53,7 @@ check_install_ready() {
     return 1
   fi
 
-  if is_helper_running; then
-    fail "an earlier install is still waiting; try again in a few minutes"
-
+  if ! check_none_waiting; then
     return 1
   fi
 
@@ -63,6 +61,17 @@ check_install_ready() {
     ask_setting_removed
 
     return "$?"
+  fi
+
+  return 0
+}
+
+# Succeeds if no install is still waiting for its approval.
+check_none_waiting() {
+  if is_helper_running; then
+    fail "an earlier install is still waiting; try again in a few minutes"
+
+    return 1
   fi
 
   return 0
@@ -76,6 +85,11 @@ check_nothing_left() {
     fail "the restart case isn't finished: run" \
       "scripts/real-tests.zsh after-restart"
 
+    return 1
+  fi
+
+  # A waiting install has the same files, and undoing it by hand would break it.
+  if ! check_none_waiting; then
     return 1
   fi
 

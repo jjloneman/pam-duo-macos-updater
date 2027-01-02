@@ -107,7 +107,8 @@ finish_restart() {
 
 # Installs once more, which should finish what the restart cut short.
 install_after_restart() {
-  print -r -- "Open the root window again, as the playbook says, before this."
+  print -r -- "First, do the playbook's \"Get your ways back ready\" again, but"
+  print -r -- "skip its item 3, or you might lose the good copy of the module."
 
   if ! start_session after-restart; then
     return 1

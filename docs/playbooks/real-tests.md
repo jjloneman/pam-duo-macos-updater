@@ -17,7 +17,7 @@ tags:
   - touch-id
   - undo
 status: draft
-generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T15:58:46Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2027-01-02T16:28:11Z" }
 verified:
   - { by: "human:jjloneman", at: "2027-01-02T11:35:24Z" }
   - { by: "human:jjloneman", at: "2027-01-02T12:35:34Z" }
@@ -112,6 +112,9 @@ It offers each case in turn. To run only some, name them, such as
   the module, and your word that the root window is open.
 - **It stops at the first result that doesn't match,** as you should by hand. Go
   to [If something goes wrong](#if-something-goes-wrong).
+- **Before `after-restart`,**
+  [get your ways back ready](#get-your-ways-back-ready) again, but skip its item
+  3, or you might replace the good copy with the unproven module.
 - **If `after-restart` finds the new module without the mark,** it installs
   nothing, and no other case starts.
   [Put the old module back](#put-the-old-module-back), then run `after-restart`
@@ -412,8 +415,8 @@ Do this each time you start or come back to Part 2. Use three Terminal windows:
    cmp /usr/local/lib/pam/pam_duo.so /usr/local/lib/pam/pam_duo.so.before-tests && echo same
    ```
 
-   It prints `same`. When you come back after a failed step, skip this, or you'd
-   replace the good copy.
+   It prints `same`. When you come back after a failed step or step 10's
+   restart, skip this, or you'd replace the good copy.
 
 4. In the **main** window, check that you can still become root without `sudo`.
    This asks for your password in a window of its own:

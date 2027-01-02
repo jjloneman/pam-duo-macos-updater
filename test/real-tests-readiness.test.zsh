@@ -260,6 +260,25 @@ test_ready() {
   return 0
 }
 
+# Tests an install that still waits, which has the same files as a leftover.
+test_ready_waiting() {
+  describe "check_ready, while an install is waiting"
+  test_case "says to wait, not to undo it"
+
+  # Given - its helper and its mark
+  make_ready
+  typeset -g PS_OUTPUT="/bin/zsh -f ${HELPER_PATH} module checksum id"
+  : > "${SWAPPED_FLAG}"
+
+  # When/Then - even a build has to wait
+  call_part check_ready build
+  expect_equal "status" "1" "${CALL_STATUS}"
+  expect_contains "message" "still waiting" "${last_error}"
+  expect_missing "advice" "Put the old module back" "${last_error}"
+
+  return 0
+}
+
 run_module_tests "real tests' readiness" \
   test_ask_setting_removed \
   test_check_due \
@@ -267,5 +286,6 @@ run_module_tests "real tests' readiness" \
   test_install_ready_refusals \
   test_install_ready_setting \
   test_leftovers \
-  test_ready
+  test_ready \
+  test_ready_waiting
 exit "$?"

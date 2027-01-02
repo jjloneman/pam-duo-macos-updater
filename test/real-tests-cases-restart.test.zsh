@@ -247,6 +247,7 @@ test_restart_retry() {
 
   # Then - it all matched this time, and the notes are gone
   expect_script_status 0
+  expect_contains "advice" "skip its item 3" "${TERMINAL_TEXT}"
   expect_contains "verdict" "judged the restart: match." \
     "${TERMINAL_TEXT}"
   expect_row "after the restart" "After the restart" "new module with the mark"
